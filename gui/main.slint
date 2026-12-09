@@ -452,8 +452,7 @@ export component MainWindow inherits Window {
   callback icon_remove_row_request(int);
   callback icon_clear_request();
   callback markdown_scan_request(string);
-  callback markdown_export_light_request(string);
-  callback markdown_export_dark_request(string);
+  callback markdown_export_request(string, bool, bool);
   callback markdown_remove_row_request(int);
   callback markdown_clear_request();
   callback pick_unlock_file(string) -> string;
@@ -1092,11 +1091,8 @@ export component MainWindow inherits Window {
       scan_request(source) => {
         root.markdown_scan_request(source);
       }
-      export_light_request(output) => {
-        root.markdown_export_light_request(output);
-      }
-      export_dark_request(output) => {
-        root.markdown_export_dark_request(output);
+      export_request(output, dark, serif) => {
+        root.markdown_export_request(output, dark, serif);
       }
       remove_row_request(index) => {
         root.markdown_remove_row_request(index);

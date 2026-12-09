@@ -50,6 +50,10 @@ const MERMAID_PRINT_STYLE: &str = r#"
 }
 "#;
 
+const SERIF_DOCUMENT_STYLE: &str = r#"
+body { font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, Georgia, "Times New Roman", serif; }
+"#;
+
 const DARK_DOCUMENT_STYLE: &str = r#"
 html { color-scheme: dark; }
 body { color: #f0f6fc; background: #121212; }
@@ -323,7 +327,7 @@ fn math_html(event: Event<'_>) -> Event<'_> {
   ))
 }
 
-fn render_html_document(markdown: &str, title: &str, dark_theme: bool) -> String {
+fn render_html_document(markdown: &str, title: &str, dark_theme: bool, serif: bool) -> String {
   let mut options = Options::empty();
   options.insert(
     Options::ENABLE_TABLES
@@ -359,10 +363,11 @@ fn render_html_document(markdown: &str, title: &str, dark_theme: bool) -> String
   }
 
   format!(
-    "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<style>{}{}{}</style>\n{}</head>\n<body>\n{}\n</body>\n</html>\n",
+    "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<style>{}{}{}{}</style>\n{}</head>\n<body>\n{}\n</body>\n</html>\n",
     escaped_html_text(title),
     DOCUMENT_STYLE,
     if dark_theme { DARK_DOCUMENT_STYLE } else { "" },
+    if serif { SERIF_DOCUMENT_STYLE } else { "" },
     if has_mermaid { MERMAID_PRINT_STYLE } else { "" },
     scripts,
     body
@@ -409,6 +414,7 @@ fn export_markdown_document(
   source: &Path,
   destination: &Path,
   theme: HtmlTheme,
+  serif: bool,
 ) -> Result<(), String> {
   let markdown = fs::read_to_string(source).map_err(|error| error.to_string())?;
   let title = source
@@ -421,6 +427,7 @@ fn export_markdown_document(
       &markdown,
       &format!("{title} — {}", theme.document_title_suffix()),
       theme.is_dark(),
+      serif,
     ),
   )
   .map_err(|error| format!("{} HTML: {error}", theme.document_title_suffix()))
@@ -445,6 +452,7 @@ fn export_selected_markdown(
   markdown_state: &Rc<RefCell<Option<MarkdownState>>>,
   output: &str,
   theme: HtmlTheme,
+  serif: bool,
 ) {
   let output = output.trim();
   if output.is_empty() {
@@ -497,7 +505,7 @@ fn export_selected_markdown(
       light_html_name = file_name(&destination);
     }
 
-    match export_markdown_document(&candidate.source_path, &destination, theme) {
+    match export_markdown_document(&candidate.source_path, &destination, theme, serif) {
       Ok(()) => {
         success_count += 1;
         rows.push(PreviewRow {
@@ -672,23 +680,16 @@ pub fn setup_markdown_handlers(ui: &MainWindow) {
     });
   }
 
-  for theme in [HtmlTheme::Light, HtmlTheme::Dark] {
+  {
     let ui_handle = ui.as_weak();
     let markdown_state = Rc::clone(&markdown_state);
-    match theme {
-      HtmlTheme::Light => ui.on_markdown_export_light_request(move |output| {
-        let Some(ui) = ui_handle.upgrade() else {
-          return;
-        };
-        export_selected_markdown(&ui, &markdown_state, output.as_str(), HtmlTheme::Light);
-      }),
-      HtmlTheme::Dark => ui.on_markdown_export_dark_request(move |output| {
-        let Some(ui) = ui_handle.upgrade() else {
-          return;
-        };
-        export_selected_markdown(&ui, &markdown_state, output.as_str(), HtmlTheme::Dark);
-      }),
-    }
+    ui.on_markdown_export_request(move |output, dark, serif| {
+      let Some(ui) = ui_handle.upgrade() else {
+        return;
+      };
+      let theme = if dark { HtmlTheme::Dark } else { HtmlTheme::Light };
+      export_selected_markdown(&ui, &markdown_state, output.as_str(), theme, serif);
+    });
   }
 
   {
@@ -716,6 +717,7 @@ mod tests {
       "# Heading\n\n- [x] Done\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\n~~old~~",
       "Example",
       false,
+      false,
     );
 
     assert!(document.starts_with("<!doctype html>"));
@@ -732,6 +734,7 @@ mod tests {
       "```mermaid\ngraph TD\n  A-->B\n```\n\n```rust\nfn main() {}\n```",
       "Example",
       true,
+      false,
     );
 
     assert!(document.contains("<pre class=\"mermaid\">graph TD\n  A--&gt;B\n</pre>"));
@@ -739,7 +742,7 @@ mod tests {
     assert!(document.contains("theme: \"dark\""));
     assert!(document.contains("language-rust"));
 
-    let plain = render_html_document("```rust\nfn main() {}\n```", "Example", false);
+    let plain = render_html_document("```rust\nfn main() {}\n```", "Example", false, false);
     assert!(!plain.contains("mermaid"));
   }
 
@@ -748,7 +751,7 @@ mod tests {
     let matrix =
       r"[ \mathbf{\Omega}(t)= \begin{bmatrix} x_1(t)\\ x_2(t)\\ \vdots\\ x_n(t) \end{bmatrix} ]";
     let markdown = format!("{matrix}\n\n\\[x^2\\]\n\n`{matrix}`\n\n```tex\n{matrix}\n```");
-    let document = render_html_document(&markdown, "Matrix", true);
+    let document = render_html_document(&markdown, "Matrix", true, false);
 
     assert!(document.contains("mathjax@3.2.2"));
     assert!(document.contains("class=\"math math-display\""));
@@ -762,7 +765,8 @@ mod tests {
   #[test]
   fn renders_multiline_display_and_inline_latex_delimiters() {
     let markdown = "\\[\n\\frac{d\\mathbf X}{dt}\n=\n\\mathbf F(\\mathbf X,t,\\boldsymbol{\\theta})\n+\n\\boldsymbol{\\eta}(t)\n\\]\n\n其中 \\(\\mathbf X\\) 表示系统状态。";
-    let document = render_html_document(markdown, "Equation", false);
+    let document = render_html_document(markdown, "Equation", false, true);
+    assert!(document.contains("serif"));
 
     assert!(document.contains("class=\"math math-display\""));
     assert!(document.contains(r"\frac{d\mathbf X}{dt}"));

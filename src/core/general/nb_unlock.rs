@@ -1,5 +1,4 @@
-use std::collections::{HashMap, HashSet, VecDeque};
-use std::io::ErrorKind;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -66,7 +65,6 @@ enum ScanError {
   GetList(u32),
 }
 
-const ACCESS_DENIED_CODE: u32 = 5;
 static WINDOWS_DIR_PREFIX: OnceLock<String> = OnceLock::new();
 
 #[repr(C)]
@@ -89,6 +87,13 @@ unsafe extern "system" {
     system_information: *mut std::ffi::c_void,
     system_information_length: u32,
     return_length: *mut u32,
+  ) -> i32;
+  fn NtQueryInformationFile(
+    file_handle: *mut std::ffi::c_void,
+    io_status_block: *mut std::ffi::c_void,
+    file_information: *mut std::ffi::c_void,
+    length: u32,
+    file_information_class: i32,
   ) -> i32;
 }
 
@@ -245,68 +250,17 @@ fn merge_lockers(merged: &mut HashMap<u32, LockerInfo>, row: LockerInfo) {
   merged.insert(row.pid, row);
 }
 
-fn collect_directory_files(dir: &Path) -> (Vec<PathBuf>, bool) {
-  let mut files = Vec::new();
-  let mut queue = VecDeque::from([dir.to_path_buf()]);
-  let mut has_permission_denied = false;
-
-  while let Some(current) = queue.pop_front() {
-    let entries = match std::fs::read_dir(&current) {
-      Ok(entries) => entries,
-      Err(err) => {
-        if err.kind() == ErrorKind::PermissionDenied {
-          has_permission_denied = true;
-        }
-        continue;
-      }
-    };
-
-    for entry in entries {
-      let entry = match entry {
-        Ok(entry) => entry,
-        Err(err) => {
-          if err.kind() == ErrorKind::PermissionDenied {
-            has_permission_denied = true;
-          }
-          continue;
-        }
-      };
-
-      let file_type = match entry.file_type() {
-        Ok(file_type) => file_type,
-        Err(err) => {
-          if err.kind() == ErrorKind::PermissionDenied {
-            has_permission_denied = true;
-          }
-          continue;
-        }
-      };
-      // Do not traverse junctions or symbolic links. They can point outside the selected
-      // directory (or form a loop), which would make an unrestricted scan unbounded.
-      if file_type.is_symlink() {
-        continue;
-      }
-
-      let path = entry.path();
-      if file_type.is_dir() {
-        queue.push_back(path);
-        continue;
-      }
-      if file_type.is_file() {
-        files.push(path);
-      }
-    }
-  }
-
-  (files, has_permission_denied)
-}
-
 fn scan_target_lockers(path: &Path, language_index: i32) -> Result<Vec<LockerInfo>, String> {
   let mut merged = HashMap::<u32, LockerInfo>::new();
 
-  // Restart Manager cannot inspect directory resources. The handle-table scan also catches
-  // handles held on the directory itself, as well as handles on files below it.
+  // Restart Manager cannot inspect directories and is slow/fragile over many files. The
+  // handle-table scan covers the directory itself and every file below it in one pass.
   for locker in scan_open_handle_lockers(path, language_index) {
+    merge_lockers(&mut merged, locker);
+  }
+  // Processes we cannot open (System, protected services) are invisible to the handle table
+  // scan; ask the filesystem about the target and its shallowest entries for those.
+  for locker in scan_file_user_lockers(path, language_index, std::time::Duration::from_secs(4)) {
     merge_lockers(&mut merged, locker);
   }
 
@@ -317,29 +271,6 @@ fn scan_target_lockers(path: &Path, language_index: i32) -> Result<Vec<LockerInf
       merge_lockers(&mut merged, locker);
     }
     return Ok(sorted_lockers(merged));
-  }
-
-  let (files, read_permission_denied) = collect_directory_files(path);
-  if files.is_empty() {
-    return if read_permission_denied {
-      Err(t(language_index, "unlock.msg.directory_access_denied"))
-    } else {
-      Ok(sorted_lockers(merged))
-    };
-  }
-
-  match scan_lockers(&files, language_index) {
-    Ok(lockers) => {
-      for locker in lockers {
-        merge_lockers(&mut merged, locker);
-      }
-    }
-    Err(ScanError::Start(code) | ScanError::Register(code) | ScanError::GetList(code))
-      if code == ACCESS_DENIED_CODE && read_permission_denied =>
-    {
-      return Err(t(language_index, "unlock.msg.directory_access_denied"));
-    }
-    Err(err) => return Err(format_scan_error(language_index, err)),
   }
 
   Ok(sorted_lockers(merged))
@@ -423,18 +354,25 @@ fn scan_lockers(paths: &[PathBuf], language_index: i32) -> Result<Vec<LockerInfo
       return Ok(Vec::new());
     }
 
-    let mut proc_info =
-      vec![unsafe { std::mem::zeroed::<RM_PROCESS_INFO>() }; proc_info_needed as usize];
-    proc_info_count = proc_info_needed;
-    get_ret = unsafe {
-      RmGetList(
-        session_handle,
-        &mut proc_info_needed,
-        &mut proc_info_count,
-        proc_info.as_mut_ptr(),
-        &mut reboot_reasons,
-      )
-    };
+    // The process list can grow between calls (ERROR_MORE_DATA); retry with a larger buffer.
+    let mut proc_info = Vec::new();
+    for _ in 0..5 {
+      proc_info = vec![unsafe { std::mem::zeroed::<RM_PROCESS_INFO>() }; proc_info_needed as usize];
+      proc_info_count = proc_info_needed;
+      get_ret = unsafe {
+        RmGetList(
+          session_handle,
+          &mut proc_info_needed,
+          &mut proc_info_count,
+          proc_info.as_mut_ptr(),
+          &mut reboot_reasons,
+        )
+      };
+      if get_ret != ERROR_MORE_DATA {
+        break;
+      }
+      proc_info_needed = proc_info_needed.saturating_add(8);
+    }
 
     if get_ret != 0 {
       return Err(ScanError::GetList(get_ret));
@@ -475,11 +413,60 @@ fn scan_lockers(paths: &[PathBuf], language_index: i32) -> Result<Vec<LockerInfo
   result
 }
 
+/// Enables SeDebugPrivilege (present but disabled in an elevated token). Without it elevated
+/// and SYSTEM-owned processes refuse PROCESS_DUP_HANDLE / PROCESS_TERMINATE even to an
+/// administrator. Silently does nothing for a non-elevated token.
+fn enable_debug_privilege() {
+  use windows_sys::Win32::Foundation::CloseHandle;
+  use windows_sys::Win32::Security::{
+    AdjustTokenPrivileges, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED,
+    TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES,
+  };
+  use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+  static ONCE: std::sync::Once = std::sync::Once::new();
+  ONCE.call_once(|| unsafe {
+    let mut token = std::ptr::null_mut();
+    if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES, &mut token) == 0 {
+      return;
+    }
+    let name: Vec<u16> = "SeDebugPrivilege ".encode_utf16().collect();
+    let mut privileges = TOKEN_PRIVILEGES {
+      PrivilegeCount: 1,
+      Privileges: [LUID_AND_ATTRIBUTES {
+        Luid: std::mem::zeroed(),
+        Attributes: SE_PRIVILEGE_ENABLED,
+      }],
+    };
+    if LookupPrivilegeValueW(std::ptr::null(), name.as_ptr(), &mut privileges.Privileges[0].Luid)
+      != 0
+    {
+      AdjustTokenPrivileges(
+        token,
+        0,
+        &privileges,
+        0,
+        std::ptr::null_mut(),
+        std::ptr::null_mut(),
+      );
+    }
+    CloseHandle(token);
+  });
+}
+
 fn scan_open_handle_lockers(path: &Path, language_index: i32) -> Vec<LockerInfo> {
   use windows_sys::Win32::Foundation::{CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle};
   use windows_sys::Win32::Storage::FileSystem::GetFileType;
   use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcess, PROCESS_DUP_HANDLE};
 
+  use std::os::windows::io::AsRawHandle;
+
+  enable_debug_privilege();
+
+  // Open a file of our own first so we can learn the "File" object type index from the
+  // handle table; every other handle type (events, keys, sections...) can then be skipped
+  // without paying for a DuplicateHandle call.
+  let probe = std::env::current_exe().ok().and_then(|p| std::fs::File::open(p).ok());
   let Some(buffer) = query_system_handle_buffer() else {
     return Vec::new();
   };
@@ -491,6 +478,19 @@ fn scan_open_handle_lockers(path: &Path, language_index: i32) -> Vec<LockerInfo>
   let count = unsafe { (buffer.as_ptr() as *const usize).read_unaligned() };
   let entry_size = std::mem::size_of::<SystemHandleEntry>();
   let count = count.min((buffer.len() - header_size) / entry_size);
+  let read_entry = |index: usize| unsafe {
+    (buffer.as_ptr().add(header_size + index * entry_size) as *const SystemHandleEntry)
+      .read_unaligned()
+  };
+  let file_type_index = probe.as_ref().and_then(|file| {
+    let raw = file.as_raw_handle() as usize;
+    let own_pid = std::process::id() as usize;
+    (0..count)
+      .map(&read_entry)
+      .find(|e| e.unique_process_id == own_pid && e.handle_value == raw)
+      .map(|e| e.object_type_index)
+  });
+  let mut name_buffer = vec![0u16; 32768];
   let target = normalize_windows_path(path);
   let target_prefix = format!("{}\\", target);
   let target_is_directory = path.is_dir();
@@ -499,11 +499,16 @@ fn scan_open_handle_lockers(path: &Path, language_index: i32) -> Vec<LockerInfo>
   let current_process = unsafe { GetCurrentProcess() };
 
   for index in 0..count {
-    let offset = header_size + index * entry_size;
-    let entry =
-      unsafe { (buffer.as_ptr().add(offset) as *const SystemHandleEntry).read_unaligned() };
+    let entry = read_entry(index);
+    if file_type_index.is_some_and(|t| t != entry.object_type_index) {
+      continue;
+    }
     let pid = entry.unique_process_id as u32;
     if pid == 0 || pid == 4 || pid == std::process::id() {
+      continue;
+    }
+    // Already known to be locking the target; no need to inspect its other handles.
+    if merged.contains_key(&pid) {
       continue;
     }
 
@@ -530,7 +535,11 @@ fn scan_open_handle_lockers(path: &Path, language_index: i32) -> Vec<LockerInfo>
       continue;
     }
 
-    let handle_path = final_path_for_handle(duplicated, unsafe { GetFileType(duplicated) });
+    let handle_path = final_path_for_handle(
+      duplicated,
+      unsafe { GetFileType(duplicated) },
+      &mut name_buffer,
+    );
     unsafe {
       CloseHandle(duplicated);
     }
@@ -596,6 +605,7 @@ fn query_system_handle_buffer() -> Option<Vec<u8>> {
 fn final_path_for_handle(
   handle: windows_sys::Win32::Foundation::HANDLE,
   file_type: windows_sys::Win32::Storage::FileSystem::FILE_TYPE,
+  buffer: &mut [u16],
 ) -> Option<String> {
   use windows_sys::Win32::Storage::FileSystem::{
     FILE_NAME_NORMALIZED, FILE_TYPE_DISK, GetFinalPathNameByHandleW,
@@ -604,7 +614,6 @@ fn final_path_for_handle(
   if file_type != FILE_TYPE_DISK {
     return None;
   }
-  let mut buffer = vec![0u16; 32768];
   let length = unsafe {
     GetFinalPathNameByHandleW(
       handle,
@@ -619,6 +628,129 @@ fn final_path_for_handle(
   Some(normalize_windows_path_text(&String::from_utf16_lossy(
     &buffer[..length as usize],
   )))
+}
+
+/// Asks the filesystem which processes use each file/directory under `path`
+/// (`FileProcessIdsUsingFileInformation`, the same source Restart Manager uses).
+/// Unlike walking the system handle table this needs no access to the other processes, so it
+/// also sees protected processes, the System process and memory-mapped files, and it only
+/// costs one query per entry (~10ms each, since the kernel scans all handles), so the walk is
+/// breadth-first and stops at `budget`; the handle-table scan covers the full tree quickly.
+fn scan_file_user_lockers(
+  path: &Path,
+  language_index: i32,
+  budget: std::time::Duration,
+) -> Vec<LockerInfo> {
+  let deadline = std::time::Instant::now() + budget;
+  let is_system_file = is_windows_system_path(path);
+  let own_pid = std::process::id();
+  let mut merged = HashMap::<u32, LockerInfo>::new();
+  let mut buffer = vec![0usize; 1024];
+
+  let mut visit = |entry: &Path| {
+    for pid in query_pids_using_file(entry, &mut buffer) {
+      if pid == own_pid || merged.contains_key(&pid) {
+        continue;
+      }
+      let process_name = if pid == 4 {
+        "System".to_string()
+      } else {
+        query_process_path(pid)
+          .and_then(|process_path| {
+            Path::new(&process_path)
+              .file_name()
+              .map(|name| name.to_string_lossy().to_string())
+          })
+          .unwrap_or_else(|| format!("PID {}", pid))
+      };
+      merge_lockers(
+        &mut merged,
+        LockerInfo {
+          is_system_process: is_system_process(pid, &process_name),
+          process_name,
+          pid,
+          is_system_file,
+          note: t(language_index, "unlock.note.locking"),
+        },
+      );
+    }
+  };
+
+  visit(path);
+  if path.is_dir() {
+    let mut queue = std::collections::VecDeque::from([path.to_path_buf()]);
+    while let Some(dir) = queue.pop_front() {
+      if std::time::Instant::now() >= deadline {
+        break;
+      }
+      let Ok(entries) = std::fs::read_dir(&dir) else {
+        continue;
+      };
+      for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+          continue;
+        };
+        // Junctions/symlinks may point outside the target or loop; do not follow them.
+        if file_type.is_symlink() {
+          continue;
+        }
+        if std::time::Instant::now() >= deadline {
+          break;
+        }
+        let child = entry.path();
+        visit(&child);
+        if file_type.is_dir() {
+          queue.push_back(child);
+        }
+      }
+    }
+  }
+
+  sorted_lockers(merged)
+}
+
+fn query_pids_using_file(path: &Path, buffer: &mut Vec<usize>) -> Vec<u32> {
+  use std::os::windows::fs::OpenOptionsExt;
+  use std::os::windows::io::AsRawHandle;
+
+  const FILE_READ_ATTRIBUTES: u32 = 0x80;
+  const FILE_SHARE_ALL: u32 = 0x7;
+  const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+  const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+  const FILE_PROCESS_IDS_USING_FILE_INFORMATION: i32 = 47;
+
+  let Ok(file) = std::fs::OpenOptions::new()
+    .access_mode(FILE_READ_ATTRIBUTES)
+    .share_mode(FILE_SHARE_ALL)
+    .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+    .open(path)
+  else {
+    return Vec::new();
+  };
+
+  loop {
+    let mut io_status = [0usize; 2];
+    let status = unsafe {
+      NtQueryInformationFile(
+        file.as_raw_handle(),
+        io_status.as_mut_ptr().cast(),
+        buffer.as_mut_ptr().cast(),
+        (buffer.len() * std::mem::size_of::<usize>()) as u32,
+        FILE_PROCESS_IDS_USING_FILE_INFORMATION,
+      )
+    };
+    if status == STATUS_INFO_LENGTH_MISMATCH && buffer.len() < (1 << 22) {
+      let new_len = buffer.len() * 2;
+      buffer.resize(new_len, 0);
+      continue;
+    }
+    if status < 0 {
+      return Vec::new();
+    }
+    // Layout: u32 count (padded to usize), then `count` usize process ids.
+    let count = (buffer[0] as u32 as usize).min(buffer.len() - 1);
+    return buffer[1..=count].iter().map(|&pid| pid as u32).collect();
+  }
 }
 
 #[cfg(test)]
@@ -652,6 +784,7 @@ mod tests {
 }
 
 fn terminate_process(pid: u32) -> Result<(), String> {
+  enable_debug_privilege();
   use windows_sys::Win32::Foundation::CloseHandle;
   use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_TERMINATE, TerminateProcess};
 
