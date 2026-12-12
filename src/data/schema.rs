@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-const MIN_WINDOW_WIDTH: u32 = 540;
-const MIN_WINDOW_HEIGHT: u32 = 320;
-const DEFAULT_WINDOW_WIDTH: u32 = 1024;
+const MIN_WINDOW_WIDTH: u32 = 1040;
+const MIN_WINDOW_HEIGHT: u32 = 700;
+const DEFAULT_WINDOW_WIDTH: u32 = 1280;
 const DEFAULT_WINDOW_HEIGHT: u32 = 720;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

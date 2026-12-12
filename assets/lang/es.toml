@@ -1,4 +1,10 @@
 [main]
+home = "Inicio"
+clear_search = "Borrar búsqueda"
+settings = "Configuración"
+search = "Buscar una herramienta"
+search_results = "Resultados de búsqueda"
+search_empty = "No se encontraron herramientas. Prueba otra palabra."
 back = "Volver al inicio"
 categories = "Categorías"
 open = "Abrir módulo"
@@ -26,21 +32,27 @@ produce = "Herramientas de producción"
 system = "Herramientas del sistema"
 
 [main.rename]
+title = "Renombrado por lotes"
 desc = "Introduce una ruta de carpeta y ejecuta Buscar -> Reemplazar por lotes en nombres de archivo. Admite regex y sintaxis de contador."
 
 [main.unlock]
+title = "Desbloqueo de archivos"
 desc = "Introduce una ruta de archivo o carpeta, detecta procesos bloqueadores e intenta liberar bloqueos de procesos no críticos."
 
 [main.icon]
+title = "Extracción de iconos"
 desc = "Introduce una ruta de archivo o carpeta, escanea y extrae recursos de iconos disponibles."
 
 [main.sysenv]
+title = "Variables de entorno"
 desc = "Administra variables de entorno del sistema Windows con guardado/carga de instantáneas y aplicación de cambios."
 
 [main.folderstyle]
+title = "Estilo de carpetas"
 desc = "Administra el contenido de desktop.ini para carpetas seleccionadas y notifica a Windows para actualizar sus estilos."
 
 [common]
+preview_empty = "No hay elementos en la vista previa. Selecciona un origen y cárgalo o escanéalo para ver los resultados."
 edit = "Editar"
 remove = "Quitar"
 
@@ -327,6 +339,7 @@ preview_empty = "La vista previa está vacía. No hay nada que aplicar."
 apply_item_failed = "No se pudo aplicar el estilo de carpeta: {path} -> {error}"
 apply_done = "Aplicación completada: {ok} correcto(s), {failed} fallido(s)."
 [main.markdown]
+title = "Exportación de Markdown"
 desc = "Escanea un archivo o carpeta Markdown, revisa la lista y exporta por lotes documentos HTML con estilo."
 
 [markdown]
@@ -372,3 +385,16 @@ pending = "Listo para exportar"
 light_exported = "HTML claro exportado"
 dark_exported = "HTML oscuro exportado"
 failed = "Error al exportar HTML"
+
+[settings]
+appearance = "Apariencia y comportamiento"
+language = "Idioma de visualización"
+language_desc = "Elige el idioma de la aplicación"
+theme_desc = "Usar modo claro, oscuro o la configuración de Windows"
+system_theme = "Usar configuración del sistema"
+lock_desc = "Mantener fijos el tamaño y la posición de la ventana"
+on = "Activado"
+off = "Desactivado"
+about = "Información y mantenimiento"
+logs_desc = "Borrar los registros de actividad de todas las herramientas"
+project_desc = "Documentación, ayuda y código fuente"

@@ -1,4 +1,10 @@
 [main]
+home = "主页"
+clear_search = "清除搜索"
+settings = "设置"
+search = "查找工具"
+search_results = "搜索结果"
+search_empty = "没有找到匹配的工具，请尝试其他关键词。"
 back = "返回主页"
 categories = "分类"
 open = "进入功能模块"
@@ -26,21 +32,27 @@ produce = "生成工具"
 system = "系统工具"
 
 [main.rename]
+title = "批量重命名"
 desc = "输入文件夹路径，对目录内的文件名执行批量 查找->替换，支持正则表达式/计数语法。"
 
 [main.unlock]
+title = "文件解锁"
 desc = "输入文件或文件夹路径，检测占用进程并尝试释放普通进程占用。"
 
 [main.icon]
+title = "图标提取"
 desc = "输入文件或文件夹路径，扫描并提取可提取的图标资源。"
 
 [main.sysenv]
+title = "环境变量"
 desc = "管理 Windows 系统环境变量，支持快照存储/加载与变量应用。"
 
 [main.folderstyle]
+title = "文件夹样式"
 desc = "批量管理指定文件夹的 desktop.ini 内容，并通知 Windows 刷新文件夹样式。"
 
 [common]
+preview_empty = "暂无预览。选择来源并执行读取或扫描操作，结果将显示在这里。"
 edit = "编辑"
 remove = "移除"
 
@@ -327,6 +339,7 @@ preview_empty = "预览为空，无法应用。"
 apply_item_failed = "应用文件夹样式失败：{path} -> {error}"
 apply_done = "应用完成：成功 {ok} 个，失败 {failed} 个。"
 [main.markdown]
+title = "Markdown 导出"
 desc = "扫描 Markdown 文件或目录，预览导出列表后批量生成内置阅读样式的 HTML 文档。"
 
 [markdown]
@@ -372,3 +385,16 @@ pending = "待导出"
 light_exported = "浅色 HTML 已导出"
 dark_exported = "深色 HTML 已导出"
 failed = "HTML 导出失败"
+
+[settings]
+appearance = "外观与行为"
+language = "显示语言"
+language_desc = "选择应用界面使用的语言"
+theme_desc = "选择浅色、深色或跟随 Windows 设置"
+system_theme = "使用系统设置"
+lock_desc = "固定窗口的位置和大小"
+on = "开启"
+off = "关闭"
+about = "关于与维护"
+logs_desc = "清空各工具页中记录的操作日志"
+project_desc = "项目说明、使用帮助与源代码"

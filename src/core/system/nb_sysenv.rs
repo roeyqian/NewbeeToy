@@ -409,6 +409,7 @@ fn show_sysenv_preset_manager(
   };
 
   manager.set_language_index(ui.get_language_index());
+  manager.set_theme_index(ui.get_theme_index());
   manager.on_tr(|key, language_index| t(language_index, key.as_str()).into());
   if let Err(err) = set_sysenv_preset_manager_entries(&manager, system_path) {
     append_sysenv_status_log(ui, "ERROR", &err);
@@ -572,6 +573,7 @@ fn show_sysenv_value_editor(
 
   editor.set_variable_name(sanitize_ui_text(&name).into());
   editor.set_language_index(ui.get_language_index());
+  editor.set_theme_index(ui.get_theme_index());
   set_value_editor_entries(&editor, &entry_state.borrow());
   editor.on_tr(|key, language_index| t(language_index, key.as_str()).into());
 

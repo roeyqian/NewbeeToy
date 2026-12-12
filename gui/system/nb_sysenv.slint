@@ -1,5 +1,6 @@
-import { LineEdit, Palette, TextEdit } from "std-widgets.slint";
-import { AppButton } from "../components.slint";
+import { FluentTheme } from "../theme.slint";
+import { LineEdit, TextEdit, Palette } from "std-widgets.slint";
+import { AppButton, TableCell } from "../components.slint";
 
 export struct SysenvPreviewRow {
   name: string,
@@ -13,8 +14,9 @@ export struct SysenvValueEntry {
 export component SysenvValueEditorWindow inherits Window {
   title: root.tr("sysenv.editor.title", root.language_index);
   icon: @image-url("../../assets/icon.png");
-  background: Palette.background;
-  default-font-family: "Noto Serif SC";
+  background: FluentTheme.canvas;
+  default-font-family: FluentTheme.font-family;
+  default-font-size: FluentTheme.body-size;
   preferred-width: 760px;
   preferred-height: 520px;
   min-width: 720px;
@@ -23,6 +25,12 @@ export component SysenvValueEditorWindow inherits Window {
   in-out property <string> variable_name;
   in-out property <[SysenvValueEntry]> entries;
   in-out property <int> language_index;
+  in property <int> theme_index;
+  changed theme_index => {
+    Palette.color-scheme = root.theme_index == 1 ? ColorScheme.dark
+      : root.theme_index == 2 ? ColorScheme.light : ColorScheme.unknown;
+  }
+
   pure callback tr(string, int) -> string;
 
   callback update_entry_request(int, string);
@@ -47,20 +55,20 @@ export component SysenvValueEditorWindow inherits Window {
   }
 
   VerticalLayout {
-    padding: 14px;
+    padding: 16px;
     spacing: 12px;
 
     HorizontalLayout {
       spacing: 8px;
       Text {
         text: root.tr("sysenv.editor.variable", root.language_index);
-        color: Palette.foreground;
+        color: FluentTheme.text;
         vertical-alignment: center;
       }
       Text {
         text: root.variable_name;
-        font-weight: 700;
-        color: Palette.alternate-foreground;
+        font-weight: 600;
+        color: FluentTheme.secondary;
         vertical-alignment: center;
         horizontal-stretch: 1;
         wrap: no-wrap;
@@ -70,9 +78,9 @@ export component SysenvValueEditorWindow inherits Window {
 
     Rectangle {
       border-width: 1px;
-      border-color: Palette.border;
-      border-radius: 8px;
-      background: Palette.background;
+      border-color: FluentTheme.card-stroke;
+      border-radius: 4px;
+      background: FluentTheme.surface;
       clip: true;
       vertical-stretch: 1;
 
@@ -81,7 +89,7 @@ export component SysenvValueEditorWindow inherits Window {
         y: 1px;
         width: parent.width - 2px;
         height: 28px;
-        background: Palette.control-background;
+        background: FluentTheme.subtle;
 
         HorizontalLayout {
           spacing: 8px;
@@ -89,8 +97,8 @@ export component SysenvValueEditorWindow inherits Window {
           padding-right: 8px;
           Text {
             text: root.tr("sysenv.editor.entry", root.language_index);
-            font-weight: 700;
-            color: Palette.foreground;
+            font-weight: 600;
+            color: FluentTheme.text;
             vertical-alignment: center;
             horizontal-stretch: 1;
             wrap: no-wrap;
@@ -98,7 +106,7 @@ export component SysenvValueEditorWindow inherits Window {
           }
           Text {
             text: "";
-            width: 536px;
+            width: 344px;
           }
         }
       }
@@ -120,7 +128,7 @@ export component SysenvValueEditorWindow inherits Window {
           for entry[i] in root.entries : Rectangle {
             width: parent.width;
             min-height: 32px;
-            background: Palette.background;
+            background: mod(i, 2) == 0 ? FluentTheme.surface : FluentTheme.subtle;
 
             HorizontalLayout {
               spacing: 8px;
@@ -137,9 +145,9 @@ export component SysenvValueEditorWindow inherits Window {
 
               AppButton {
                 text: root.tr("sysenv.editor.browse", root.language_index);
-                min-width: 128px;
-                preferred-width: 128px;
-                max-width: 128px;
+                min-width: 80px;
+                preferred-width: 80px;
+                max-width: 80px;
                 clicked => {
                   root.browse_entry_request(i);
                 }
@@ -147,9 +155,9 @@ export component SysenvValueEditorWindow inherits Window {
               }
               AppButton {
                 text: root.tr("sysenv.editor.up", root.language_index);
-                min-width: 128px;
-                preferred-width: 128px;
-                max-width: 128px;
+                min-width: 80px;
+                preferred-width: 80px;
+                max-width: 80px;
                 enabled: i > 0;
                 clicked => {
                   root.move_entry_request(i, i - 1);
@@ -158,9 +166,9 @@ export component SysenvValueEditorWindow inherits Window {
               }
               AppButton {
                 text: root.tr("sysenv.editor.down", root.language_index);
-                min-width: 128px;
-                preferred-width: 128px;
-                max-width: 128px;
+                min-width: 80px;
+                preferred-width: 80px;
+                max-width: 80px;
                 enabled: i < root.entries.length - 1;
                 clicked => {
                   root.move_entry_request(i, i + 1);
@@ -169,9 +177,9 @@ export component SysenvValueEditorWindow inherits Window {
               }
               AppButton {
                 text: root.tr("common.remove", root.language_index);
-                min-width: 128px;
-                preferred-width: 128px;
-                max-width: 128px;
+                min-width: 80px;
+                preferred-width: 80px;
+                max-width: 80px;
                 clicked => {
                   root.remove_entry_request(i);
                 }
@@ -187,9 +195,9 @@ export component SysenvValueEditorWindow inherits Window {
       spacing: 8px;
       AppButton {
         text: root.tr("sysenv.editor.new", root.language_index);
-        min-width: 128px;
-        preferred-width: 128px;
-        max-width: 128px;
+        min-width: 80px;
+        preferred-width: 80px;
+        max-width: 80px;
         clicked => {
           root.add_entry_request();
         }
@@ -198,9 +206,10 @@ export component SysenvValueEditorWindow inherits Window {
       Rectangle { horizontal-stretch: 1; }
       AppButton {
         text: root.tr("sysenv.editor.ok", root.language_index);
-        min-width: 128px;
-        preferred-width: 128px;
-        max-width: 128px;
+        primary: true;
+        min-width: 80px;
+        preferred-width: 80px;
+        max-width: 80px;
         clicked => {
           root.accept_request();
         }
@@ -208,9 +217,9 @@ export component SysenvValueEditorWindow inherits Window {
       }
       AppButton {
         text: root.tr("sysenv.editor.cancel", root.language_index);
-        min-width: 128px;
-        preferred-width: 128px;
-        max-width: 128px;
+        min-width: 80px;
+        preferred-width: 80px;
+        max-width: 80px;
         clicked => {
           root.cancel_request();
         }
@@ -246,20 +255,20 @@ export component SysenvPanel inherits VerticalLayout {
 
   Rectangle {
     border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
     vertical-stretch: 0;
 
     VerticalLayout {
       padding: 12px;
-      spacing: 10px;
+      spacing: 12px;
 
       HorizontalLayout {
         spacing: 8px;
         Text {
           text: root.tr("sysenv.preset_name_label", root.language_index);
-          color: Palette.foreground;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         LineEdit {
@@ -294,7 +303,7 @@ export component SysenvPanel inherits VerticalLayout {
         spacing: 8px;
         Text {
           text: root.tr("sysenv.value_path_label", root.language_index);
-          color: Palette.foreground;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         LineEdit {
@@ -320,7 +329,7 @@ export component SysenvPanel inherits VerticalLayout {
         spacing: 8px;
         Text {
           text: root.tr("sysenv.variable_name", root.language_index);
-          color: Palette.foreground;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         LineEdit {
@@ -362,6 +371,7 @@ export component SysenvPanel inherits VerticalLayout {
         }
         AppButton {
           text: root.tr("sysenv.apply_system", root.language_index);
+          primary: true;
           min-width: 128px;
           horizontal-stretch: 1;
           clicked => {
@@ -371,6 +381,7 @@ export component SysenvPanel inherits VerticalLayout {
         }
         AppButton {
           text: root.tr("sysenv.apply_user", root.language_index);
+          primary: true;
           min-width: 128px;
           horizontal-stretch: 1;
           clicked => {
@@ -384,56 +395,20 @@ export component SysenvPanel inherits VerticalLayout {
 
   Rectangle {
     border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
-    min-width: 480px;
-    min-height: 100px;
-    vertical-stretch: 3;
-
-    Text {
-      text: root.tr("sysenv.log", root.language_index);
-      x: 12px;
-      y: 10px;
-      font-weight: 700;
-      color: Palette.foreground;
-    }
-
-    Rectangle {
-      x: 1px;
-      y: 34px;
-      width: parent.width - 2px;
-      height: parent.height - 35px;
-      background: Palette.background;
-
-      status_body := TextEdit {
-        x: 8px;
-        y: 8px;
-        width: parent.width - 16px;
-        height: parent.height - 16px;
-        text: root.status_text;
-        read-only: true;
-        wrap: char-wrap;
-      }
-    }
-  }
-
-  Rectangle {
-    border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
     clip: true;
     min-width: 640px;
     min-height: 180px;
-    vertical-stretch: 7;
+    vertical-stretch: 1;
 
     Text {
       text: root.tr("sysenv.preview_title", root.language_index);
       x: 12px;
       y: 10px;
-      font-weight: 700;
-      color: Palette.foreground;
+      font-weight: 600;
+      color: FluentTheme.text;
     }
 
     Rectangle {
@@ -441,7 +416,7 @@ export component SysenvPanel inherits VerticalLayout {
       y: 34px;
       width: parent.width - 2px;
       height: 28px;
-      background: Palette.control-background;
+      background: FluentTheme.subtle;
 
       HorizontalLayout {
         spacing: 8px;
@@ -450,8 +425,8 @@ export component SysenvPanel inherits VerticalLayout {
         Text {
           text: root.tr("sysenv.table.name", root.language_index);
           width: 220px;
-          font-weight: 700;
-          color: Palette.foreground;
+          font-weight: 600;
+          color: FluentTheme.text;
           vertical-alignment: center;
           wrap: no-wrap;
           overflow: elide;
@@ -462,8 +437,8 @@ export component SysenvPanel inherits VerticalLayout {
           Text {
             text: root.tr("sysenv.table.value", root.language_index);
             width: parent.width;
-            font-weight: 700;
-            color: Palette.foreground;
+            font-weight: 600;
+            color: FluentTheme.text;
             vertical-alignment: center;
             wrap: no-wrap;
             overflow: elide;
@@ -471,9 +446,21 @@ export component SysenvPanel inherits VerticalLayout {
         }
         Text {
           text: "";
-          width: 264px;
+          width: 168px;
         }
       }
+    }
+
+    if (root.preview_rows.length == 0): Text {
+      x: 24px; y: 80px;
+      width: parent.width - 48px;
+      height: parent.height - 96px;
+      text: root.tr("common.preview_empty", root.language_index);
+      color: FluentTheme.secondary;
+      font-size: 14px;
+      horizontal-alignment: center;
+      vertical-alignment: center;
+      wrap: word-wrap;
     }
 
     Flickable {
@@ -492,14 +479,14 @@ export component SysenvPanel inherits VerticalLayout {
 
         for row[i] in root.preview_rows : Rectangle {
           width: parent.width;
-          min-height: 30px;
-          background: Palette.background;
+          min-height: 36px;
+          background: mod(i, 2) == 0 ? FluentTheme.surface : FluentTheme.subtle;
 
           HorizontalLayout {
             spacing: 8px;
             padding-left: 8px;
             padding-right: 8px;
-            LineEdit {
+            TableCell {
               text: row.name;
               width: 220px;
               read-only: true;
@@ -507,7 +494,7 @@ export component SysenvPanel inherits VerticalLayout {
             Rectangle {
               horizontal-stretch: 1;
               clip: true;
-              LineEdit {
+              TableCell {
                 text: row.value;
                 width: parent.width;
                 read-only: true;
@@ -515,9 +502,10 @@ export component SysenvPanel inherits VerticalLayout {
             }
             AppButton {
               text: root.tr("common.edit", root.language_index);
-              min-width: 128px;
-              preferred-width: 128px;
-              max-width: 128px;
+              subtle: true;
+              min-width: 80px;
+              preferred-width: 80px;
+              max-width: 80px;
               clicked => {
                 root.edit_row_request(i);
               }
@@ -525,9 +513,10 @@ export component SysenvPanel inherits VerticalLayout {
             }
             AppButton {
               text: root.tr("common.remove", root.language_index);
-              min-width: 128px;
-              preferred-width: 128px;
-              max-width: 128px;
+              subtle: true;
+              min-width: 80px;
+              preferred-width: 80px;
+              max-width: 80px;
               clicked => {
                 root.remove_row_request(i);
               }
@@ -535,6 +524,44 @@ export component SysenvPanel inherits VerticalLayout {
             }
           }
         }
+      }
+    }
+  }
+
+  Rectangle {
+    border-width: 1px;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
+    min-width: 480px;
+    min-height: 96px;
+    preferred-height: 112px;
+    max-height: 112px;
+    vertical-stretch: 0;
+
+    Text {
+      text: root.tr("sysenv.log", root.language_index);
+      x: 12px;
+      y: 10px;
+      font-weight: 600;
+      color: FluentTheme.text;
+    }
+
+    Rectangle {
+      x: 1px;
+      y: 34px;
+      width: parent.width - 2px;
+      height: parent.height - 35px;
+      background: FluentTheme.surface;
+
+      status_body := TextEdit {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 16px;
+        text: root.status_text;
+        read-only: true;
+        wrap: char-wrap;
       }
     }
   }

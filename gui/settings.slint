@@ -1,0 +1,75 @@
+import { ComboBox, Switch } from "std-widgets.slint";
+import { FluentTheme } from "theme.slint";
+import { SettingsRow, ToolCard, AppButton } from "components.slint";
+
+export component SettingsPanel inherits VerticalLayout {
+  in-out property <int> language_index;
+  in-out property <int> theme_index;
+  in-out property <bool> lock_window;
+  in property <string> app_version;
+  pure callback tr(string, int) -> string;
+  callback language_selected(int);
+  callback theme_selected(int);
+  callback lock_changed(bool);
+  callback clear_logs();
+  callback open_help();
+  spacing: 4px;
+
+  Text { text: root.tr("settings.appearance", root.language_index); color: FluentTheme.text; font-size: 14px; font-weight: 600; height: 32px; vertical-alignment: center; }
+  SettingsRow {
+    title: root.tr("settings.language", root.language_index);
+    description: root.tr("settings.language_desc", root.language_index);
+    icon: @image-url("icons/language.svg");
+    ComboBox {
+      x: 0px; y: 0px; width: 200px; height: 32px;
+      model: ["中文（简体）", "English", "日本語", "Español"];
+      current-index: root.language_index;
+      selected(value) => { root.language_selected(self.current-index); }
+    }
+  }
+  SettingsRow {
+    title: root.tr("main.theme.label", root.language_index);
+    description: root.tr("settings.theme_desc", root.language_index);
+    icon: @image-url("icons/theme.svg");
+    ComboBox {
+      x: 0px; y: 0px; width: 200px; height: 32px;
+      model: [root.tr("settings.system_theme", root.language_index), root.tr("main.theme.dark", root.language_index), root.tr("main.theme.light", root.language_index)];
+      current-index: root.theme_index;
+      selected(value) => { root.theme_selected(self.current-index); }
+    }
+  }
+  SettingsRow {
+    title: root.tr("main.lock_window", root.language_index);
+    description: root.tr("settings.lock_desc", root.language_index);
+    icon: @image-url("icons/lock.svg");
+    Switch {
+      x: 200px - self.width; y: (32px - self.height) / 2;
+      checked <=> root.lock_window;
+      text: root.lock_window ? root.tr("settings.on", root.language_index) : root.tr("settings.off", root.language_index);
+      toggled => { root.lock_changed(self.checked); }
+    }
+  }
+  Text { text: root.tr("settings.about", root.language_index); color: FluentTheme.text; font-size: 14px; font-weight: 600; height: 48px; vertical-alignment: center; }
+  SettingsRow {
+    title: root.tr("main.clear_logs", root.language_index);
+    description: root.tr("settings.logs_desc", root.language_index);
+    icon: @image-url("icons/logs.svg");
+    AppButton {
+      x: 68px; y: 0px; width: 132px; height: 32px;
+      text: root.tr("main.clear_logs", root.language_index);
+      clicked => { root.clear_logs(); }
+    }
+  }
+  ToolCard {
+    title: "Newbee Toy  " + root.app_version;
+    description: root.tr("settings.project_desc", root.language_index);
+    icon: @image-url("icons/external.svg");
+    opened => { root.open_help(); }
+  }
+  Text {
+    height: 40px;
+    text: root.tr("main.copyright", root.language_index);
+    color: FluentTheme.secondary; font-size: 12px;
+    vertical-alignment: center;
+  }
+}

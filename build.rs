@@ -13,7 +13,11 @@ fn main() {
     res.set_icon("assets/icon.ico");
     res.compile().unwrap();
   }
-  slint_build::compile("gui/main.slint").unwrap();
+  slint_build::compile_with_config(
+    "gui/main.slint",
+    slint_build::CompilerConfiguration::new().with_style("fluent".into()),
+  )
+  .unwrap();
 }
 
 fn emit_rerun_instructions() {

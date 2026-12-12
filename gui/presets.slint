@@ -1,3 +1,4 @@
+import { FluentTheme } from "theme.slint";
 import { Palette } from "std-widgets.slint";
 import { AppButton } from "components.slint";
 
@@ -8,8 +9,9 @@ export struct PresetEntry {
 export component PresetManagerWindow inherits Window {
   title: root.tr("preset_manager.title", root.language_index);
   icon: @image-url("../assets/icon.png");
-  background: Palette.background;
-  default-font-family: "Noto Serif SC";
+  background: FluentTheme.canvas;
+  default-font-family: FluentTheme.font-family;
+  default-font-size: FluentTheme.body-size;
   preferred-width: 640px;
   preferred-height: 460px;
   min-width: 500px;
@@ -17,6 +19,12 @@ export component PresetManagerWindow inherits Window {
 
   in-out property <[PresetEntry]> presets;
   in-out property <int> language_index;
+  in property <int> theme_index;
+  changed theme_index => {
+    Palette.color-scheme = root.theme_index == 1 ? ColorScheme.dark
+      : root.theme_index == 2 ? ColorScheme.light : ColorScheme.unknown;
+  }
+
   pure callback tr(string, int) -> string;
 
   callback load_request(string);
@@ -37,21 +45,21 @@ export component PresetManagerWindow inherits Window {
   }
 
   VerticalLayout {
-    padding: 14px;
+    padding: 16px;
     spacing: 12px;
 
     Text {
       text: root.tr("preset_manager.description", root.language_index);
-      color: Palette.foreground;
+      color: FluentTheme.text;
       wrap: word-wrap;
       vertical-stretch: 0;
     }
 
     Rectangle {
       border-width: 1px;
-      border-color: Palette.border;
-      border-radius: 8px;
-      background: Palette.background;
+      border-color: FluentTheme.card-stroke;
+      border-radius: 4px;
+      background: FluentTheme.surface;
       clip: true;
       vertical-stretch: 1;
 
@@ -59,7 +67,7 @@ export component PresetManagerWindow inherits Window {
         width: parent.width;
         height: parent.height;
         text: root.tr("preset_manager.empty", root.language_index);
-        color: Palette.foreground;
+        color: FluentTheme.text;
         horizontal-alignment: center;
         vertical-alignment: center;
       }
@@ -81,7 +89,7 @@ export component PresetManagerWindow inherits Window {
           for preset in root.presets : Rectangle {
             width: parent.width;
             min-height: 38px;
-            background: Palette.background;
+            background: FluentTheme.surface;
 
             HorizontalLayout {
               padding-left: 10px;
@@ -90,7 +98,7 @@ export component PresetManagerWindow inherits Window {
 
               Text {
                 text: preset.name;
-                color: Palette.foreground;
+                color: FluentTheme.text;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
                 wrap: no-wrap;

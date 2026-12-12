@@ -1,4 +1,10 @@
 [main]
+home = "Home"
+clear_search = "Clear search"
+settings = "Settings"
+search = "Find a tool"
+search_results = "Search results"
+search_empty = "No matching tools. Try another keyword."
 back = "Back to Home"
 categories = "Categories"
 open = "Open Module"
@@ -26,21 +32,27 @@ produce = "Produce Tools"
 system = "System Tools"
 
 [main.rename]
+title = "Batch rename"
 desc = "Input a folder path and run batch Find -> Replace for file names. Regex/count syntax is supported."
 
 [main.unlock]
+title = "File unlock"
 desc = "Input a file or folder path, detect locking processes, and try to release non-system locks."
 
 [main.icon]
+title = "Icon extraction"
 desc = "Input a file or folder path, scan, and extract available icon resources."
 
 [main.sysenv]
+title = "Environment variables"
 desc = "Manage Windows system environment variables with snapshot store/load and apply."
 
 [main.folderstyle]
+title = "Folder style"
 desc = "Manage desktop.ini content for selected folders and notify Windows to refresh folder styles."
 
 [common]
+preview_empty = "No items to preview. Choose a source and load or scan it to see results here."
 edit = "Edit"
 remove = "Remove"
 
@@ -327,6 +339,7 @@ preview_empty = "Preview is empty. Nothing to apply."
 apply_item_failed = "Failed to apply folder style: {path} -> {error}"
 apply_done = "Apply completed: {ok} succeeded, {failed} failed."
 [main.markdown]
+title = "Markdown export"
 desc = "Scan a Markdown file or folder, preview its export list, then batch-export styled HTML documents."
 
 [markdown]
@@ -372,3 +385,16 @@ pending = "Ready to Export"
 light_exported = "Light HTML Exported"
 dark_exported = "Dark HTML Exported"
 failed = "HTML Export Failed"
+
+[settings]
+appearance = "Appearance and behavior"
+language = "Display language"
+language_desc = "Choose the language used in the app"
+theme_desc = "Use light, dark, or the Windows setting"
+system_theme = "Use system setting"
+lock_desc = "Keep the window position and size fixed"
+on = "On"
+off = "Off"
+about = "About and maintenance"
+logs_desc = "Clear the activity logs across all tools"
+project_desc = "Documentation, help, and source code"

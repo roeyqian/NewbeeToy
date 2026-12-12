@@ -1,5 +1,6 @@
-import { CheckBox, LineEdit, Palette, TextEdit } from "std-widgets.slint";
-import { AppButton } from "../components.slint";
+import { FluentTheme } from "../theme.slint";
+import { CheckBox, LineEdit, TextEdit } from "std-widgets.slint";
+import { AppButton, TableCell } from "../components.slint";
 
 export struct MarkdownPreviewRow {
   source_name: string,
@@ -31,20 +32,20 @@ export component MarkdownPanel inherits VerticalLayout {
 
   Rectangle {
     border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
     vertical-stretch: 0;
 
     VerticalLayout {
       padding: 12px;
-      spacing: 10px;
+      spacing: 12px;
 
       HorizontalLayout {
         spacing: 8px;
         Text {
           text: root.tr("markdown.input_label", root.language_index);
-          color: Palette.foreground;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         LineEdit {
@@ -80,7 +81,7 @@ export component MarkdownPanel inherits VerticalLayout {
         spacing: 8px;
         Text {
           text: root.tr("markdown.output_label", root.language_index);
-          color: Palette.foreground;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         LineEdit {
@@ -112,6 +113,7 @@ export component MarkdownPanel inherits VerticalLayout {
         }
         AppButton {
           text: root.tr("markdown.export", root.language_index);
+          primary: true;
           min-width: 128px;
           horizontal-stretch: 1;
           clicked => { root.export_request(root.output_path, root.dark_theme, root.serif_font); }
@@ -145,48 +147,20 @@ export component MarkdownPanel inherits VerticalLayout {
 
   Rectangle {
     border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
-    min-width: 480px;
-    min-height: 100px;
-    vertical-stretch: 3;
-
-    Text {
-      text: root.tr("markdown.log", root.language_index);
-      x: 12px;
-      y: 10px;
-      font-weight: 700;
-      color: Palette.foreground;
-    }
-
-    TextEdit {
-      x: 9px;
-      y: 36px;
-      width: parent.width - 18px;
-      height: parent.height - 45px;
-      text: root.status_text;
-      read-only: true;
-      wrap: char-wrap;
-    }
-  }
-
-  Rectangle {
-    border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
     clip: true;
     min-width: 640px;
     min-height: 180px;
-    vertical-stretch: 7;
+    vertical-stretch: 1;
 
     Text {
       text: root.tr("markdown.preview_title", root.language_index);
       x: 12px;
       y: 10px;
-      font-weight: 700;
-      color: Palette.foreground;
+      font-weight: 600;
+      color: FluentTheme.text;
     }
 
     Rectangle {
@@ -194,7 +168,7 @@ export component MarkdownPanel inherits VerticalLayout {
       y: 34px;
       width: parent.width - 2px;
       height: 28px;
-      background: Palette.control-background;
+      background: FluentTheme.subtle;
 
       HorizontalLayout {
         spacing: 8px;
@@ -203,8 +177,8 @@ export component MarkdownPanel inherits VerticalLayout {
         Text {
           text: root.tr("markdown.table.source", root.language_index);
           width: 180px;
-          font-weight: 700;
-          color: Palette.foreground;
+          font-weight: 600;
+          color: FluentTheme.text;
           vertical-alignment: center;
           wrap: no-wrap;
           overflow: elide;
@@ -215,8 +189,8 @@ export component MarkdownPanel inherits VerticalLayout {
           Text {
             text: root.tr("markdown.table.light_html", root.language_index);
             width: parent.width;
-            font-weight: 700;
-            color: Palette.foreground;
+            font-weight: 600;
+            color: FluentTheme.text;
             vertical-alignment: center;
             wrap: no-wrap;
             overflow: elide;
@@ -228,8 +202,8 @@ export component MarkdownPanel inherits VerticalLayout {
           Text {
             text: root.tr("markdown.table.dark_html", root.language_index);
             width: parent.width;
-            font-weight: 700;
-            color: Palette.foreground;
+            font-weight: 600;
+            color: FluentTheme.text;
             vertical-alignment: center;
             wrap: no-wrap;
             overflow: elide;
@@ -238,14 +212,26 @@ export component MarkdownPanel inherits VerticalLayout {
         Text {
           text: root.tr("markdown.table.status", root.language_index);
           width: 120px;
-          font-weight: 700;
-          color: Palette.foreground;
+          font-weight: 600;
+          color: FluentTheme.text;
           vertical-alignment: center;
           wrap: no-wrap;
           overflow: elide;
         }
-        Text { text: ""; width: 128px; }
+        Text { text: ""; width: 80px; }
       }
+    }
+
+    if (root.preview_rows.length == 0): Text {
+      x: 24px; y: 80px;
+      width: parent.width - 48px;
+      height: parent.height - 96px;
+      text: root.tr("common.preview_empty", root.language_index);
+      color: FluentTheme.secondary;
+      font-size: 14px;
+      horizontal-alignment: center;
+      vertical-alignment: center;
+      wrap: word-wrap;
     }
 
     Flickable {
@@ -264,14 +250,14 @@ export component MarkdownPanel inherits VerticalLayout {
 
         for row[i] in root.preview_rows : Rectangle {
           width: parent.width;
-          min-height: 30px;
-          background: Palette.background;
+          min-height: 36px;
+          background: mod(i, 2) == 0 ? FluentTheme.surface : FluentTheme.subtle;
 
           HorizontalLayout {
             spacing: 8px;
             padding-left: 8px;
             padding-right: 8px;
-            LineEdit {
+            TableCell {
               text: row.source_name;
               read-only: true;
               width: 180px;
@@ -279,7 +265,7 @@ export component MarkdownPanel inherits VerticalLayout {
             Rectangle {
               horizontal-stretch: 1;
               clip: true;
-              LineEdit {
+              TableCell {
                 text: row.light_html_name;
                 read-only: true;
                 width: parent.width;
@@ -288,28 +274,59 @@ export component MarkdownPanel inherits VerticalLayout {
             Rectangle {
               horizontal-stretch: 1;
               clip: true;
-              LineEdit {
+              TableCell {
                 text: row.dark_html_name;
                 read-only: true;
                 width: parent.width;
               }
             }
-            LineEdit {
+            TableCell {
               text: row.status_text;
               read-only: true;
               width: 120px;
             }
             AppButton {
               text: root.tr("common.remove", root.language_index);
-              min-width: 128px;
-              preferred-width: 128px;
-              max-width: 128px;
+              subtle: true;
+              min-width: 80px;
+              preferred-width: 80px;
+              max-width: 80px;
               clicked => { root.remove_row_request(i); }
               vertical-stretch: 0;
             }
           }
         }
       }
+    }
+  }
+
+  Rectangle {
+    border-width: 1px;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
+    min-width: 480px;
+    min-height: 96px;
+    preferred-height: 112px;
+    max-height: 112px;
+    vertical-stretch: 0;
+
+    Text {
+      text: root.tr("markdown.log", root.language_index);
+      x: 12px;
+      y: 10px;
+      font-weight: 600;
+      color: FluentTheme.text;
+    }
+
+    TextEdit {
+      x: 9px;
+      y: 36px;
+      width: parent.width - 18px;
+      height: parent.height - 45px;
+      text: root.status_text;
+      read-only: true;
+      wrap: char-wrap;
     }
   }
 }

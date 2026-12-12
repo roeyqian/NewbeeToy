@@ -1,4 +1,10 @@
 [main]
+home = "ホーム"
+clear_search = "検索をクリア"
+settings = "設定"
+search = "ツールを検索"
+search_results = "検索結果"
+search_empty = "一致するツールがありません。別のキーワードをお試しください。"
 back = "ホームへ戻る"
 categories = "カテゴリ"
 open = "モジュールを開く"
@@ -26,21 +32,27 @@ produce = "生成ツール"
 system = "システムツール"
 
 [main.rename]
+title = "一括名前変更"
 desc = "フォルダーパスを入力し、ファイル名を一括で検索 -> 置換します。正規表現とカウント構文に対応しています。"
 
 [main.unlock]
+title = "ファイルのロック解除"
 desc = "ファイルまたはフォルダーパスを入力し、ロック中のプロセスを検出して、通常プロセスのロック解除を試みます。"
 
 [main.icon]
+title = "アイコン抽出"
 desc = "ファイルまたはフォルダーパスを入力し、抽出可能なアイコンリソースをスキャンして抽出します。"
 
 [main.sysenv]
+title = "環境変数"
 desc = "Windows のシステム環境変数を管理し、スナップショットの保存/読み込みと適用を行います。"
 
 [main.folderstyle]
+title = "フォルダーのスタイル"
 desc = "選択したフォルダーの desktop.ini 内容を管理し、Windows にフォルダースタイルの更新を通知します。"
 
 [common]
+preview_empty = "プレビューはありません。対象を選択して読み込みまたはスキャンすると、ここに結果が表示されます。"
 edit = "編集"
 remove = "削除"
 
@@ -327,6 +339,7 @@ preview_empty = "プレビューが空のため適用できません。"
 apply_item_failed = "フォルダースタイルの適用に失敗しました：{path} -> {error}"
 apply_done = "適用完了：成功 {ok} 件、失敗 {failed} 件。"
 [main.markdown]
+title = "Markdown エクスポート"
 desc = "Markdown ファイルまたはフォルダーをスキャンし、一覧を確認してスタイル内蔵の HTML を一括出力します。"
 
 [markdown]
@@ -372,3 +385,16 @@ pending = "出力待ち"
 light_exported = "ライト HTML 出力済み"
 dark_exported = "ダーク HTML 出力済み"
 failed = "HTML 出力失敗"
+
+[settings]
+appearance = "外観と動作"
+language = "表示言語"
+language_desc = "アプリの表示言語を選択します"
+theme_desc = "ライト、ダーク、または Windows の設定を使用します"
+system_theme = "システム設定を使用"
+lock_desc = "ウィンドウの位置とサイズを固定します"
+on = "オン"
+off = "オフ"
+about = "情報とメンテナンス"
+logs_desc = "すべてのツールの操作ログを消去します"
+project_desc = "ドキュメント、ヘルプ、ソースコード"

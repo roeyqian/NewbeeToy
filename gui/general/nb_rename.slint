@@ -1,5 +1,6 @@
-import { CheckBox, LineEdit, Palette, TextEdit } from "std-widgets.slint";
-import { AppButton } from "../components.slint";
+import { FluentTheme } from "../theme.slint";
+import { CheckBox, LineEdit, TextEdit } from "std-widgets.slint";
+import { AppButton, TableCell } from "../components.slint";
 
 export struct RenamePreviewRow {
   entry_type: string,
@@ -35,20 +36,20 @@ export component RenamePanel inherits VerticalLayout {
 
   Rectangle {
     border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
     vertical-stretch: 0;
 
     VerticalLayout {
       padding: 12px;
-      spacing: 10px;
+      spacing: 12px;
 
       HorizontalLayout {
         spacing: 8px;
         Text {
           text: root.tr("rename.directory_label", root.language_index);
-          color: Palette.foreground;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         LineEdit {
@@ -75,7 +76,7 @@ export component RenamePanel inherits VerticalLayout {
         spacing: 8px;
         Text {
           text: root.tr("rename.find", root.language_index);
-          color: Palette.foreground;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         find_input := LineEdit {
@@ -85,7 +86,7 @@ export component RenamePanel inherits VerticalLayout {
         }
         Text {
           text: root.tr("rename.replace", root.language_index);
-          color: Palette.foreground;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         replace_input := LineEdit {
@@ -153,6 +154,7 @@ export component RenamePanel inherits VerticalLayout {
         }
         AppButton {
           text: root.tr("rename.apply", root.language_index);
+          primary: true;
           min-width: 128px;
           horizontal-stretch: 1;
           clicked => {
@@ -175,56 +177,20 @@ export component RenamePanel inherits VerticalLayout {
 
   Rectangle {
     border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
-    min-width: 480px;
-    min-height: 100px;
-    vertical-stretch: 3;
-
-    Text {
-      text: root.tr("rename.log_label", root.language_index);
-      x: 12px;
-      y: 10px;
-      font-weight: 700;
-      color: Palette.foreground;
-    }
-
-    Rectangle {
-      x: 1px;
-      y: 34px;
-      width: parent.width - 2px;
-      height: parent.height - 35px;
-      background: Palette.background;
-
-      status_body := TextEdit {
-        x: 8px;
-        y: 8px;
-        width: parent.width - 16px;
-        height: parent.height - 16px;
-        text: root.status_text;
-        read-only: true;
-        wrap: char-wrap;
-      }
-    }
-  }
-
-  Rectangle {
-    border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
     clip: true;
     min-width: 640px;
     min-height: 180px;
-    vertical-stretch: 7;
+    vertical-stretch: 1;
 
     Text {
       text: root.tr("rename.preview_title", root.language_index);
       x: 12px;
       y: 10px;
-      font-weight: 700;
-      color: Palette.foreground;
+      font-weight: 600;
+      color: FluentTheme.text;
     }
 
     Rectangle {
@@ -232,7 +198,7 @@ export component RenamePanel inherits VerticalLayout {
       y: 34px;
       width: parent.width - 2px;
       height: 28px;
-      background: Palette.control-background;
+      background: FluentTheme.subtle;
 
       HorizontalLayout {
         spacing: 8px;
@@ -241,8 +207,8 @@ export component RenamePanel inherits VerticalLayout {
         Text {
           text: root.tr("rename.table.type", root.language_index);
           width: 70px;
-          font-weight: 700;
-          color: Palette.foreground;
+          font-weight: 600;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         Rectangle {
@@ -251,8 +217,8 @@ export component RenamePanel inherits VerticalLayout {
           Text {
             text: root.tr("rename.table.before", root.language_index);
             width: parent.width;
-            font-weight: 700;
-            color: Palette.foreground;
+            font-weight: 600;
+            color: FluentTheme.text;
             vertical-alignment: center;
             wrap: no-wrap;
             overflow: elide;
@@ -264,8 +230,8 @@ export component RenamePanel inherits VerticalLayout {
           Text {
             text: root.tr("rename.table.after", root.language_index);
             width: parent.width;
-            font-weight: 700;
-            color: Palette.foreground;
+            font-weight: 600;
+            color: FluentTheme.text;
             vertical-alignment: center;
             wrap: no-wrap;
             overflow: elide;
@@ -273,9 +239,21 @@ export component RenamePanel inherits VerticalLayout {
         }
         Text {
           text: "";
-          width: 128px;
+          width: 80px;
         }
       }
+    }
+
+    if (root.preview_rows.length == 0): Text {
+      x: 24px; y: 80px;
+      width: parent.width - 48px;
+      height: parent.height - 96px;
+      text: root.tr("common.preview_empty", root.language_index);
+      color: FluentTheme.secondary;
+      font-size: 14px;
+      horizontal-alignment: center;
+      vertical-alignment: center;
+      wrap: word-wrap;
     }
 
     Flickable {
@@ -294,8 +272,8 @@ export component RenamePanel inherits VerticalLayout {
 
         for row[i] in root.preview_rows : Rectangle {
           width: parent.width;
-          min-height: 30px;
-          background: Palette.background;
+          min-height: 36px;
+          background: mod(i, 2) == 0 ? FluentTheme.surface : FluentTheme.subtle;
 
           HorizontalLayout {
             spacing: 8px;
@@ -309,7 +287,7 @@ export component RenamePanel inherits VerticalLayout {
             Rectangle {
               horizontal-stretch: 1;
               clip: true;
-            LineEdit {
+            TableCell {
               text: row.old_name;
               read-only: true;
               width: parent.width;
@@ -318,7 +296,7 @@ export component RenamePanel inherits VerticalLayout {
             Rectangle {
               horizontal-stretch: 1;
               clip: true;
-              LineEdit {
+              TableCell {
                 text: row.row_error == "" ? row.new_name : row.new_name + " (" + row.row_error + ")";
                 read-only: true;
                 width: parent.width;
@@ -326,9 +304,10 @@ export component RenamePanel inherits VerticalLayout {
             }
             AppButton {
               text: root.tr("common.remove", root.language_index);
-              min-width: 128px;
-              preferred-width: 128px;
-              max-width: 128px;
+              subtle: true;
+              min-width: 80px;
+              preferred-width: 80px;
+              max-width: 80px;
               clicked => {
                 root.remove_preview_row_request(i);
               }
@@ -336,6 +315,44 @@ export component RenamePanel inherits VerticalLayout {
             }
           }
         }
+      }
+    }
+  }
+
+  Rectangle {
+    border-width: 1px;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
+    min-width: 480px;
+    min-height: 96px;
+    preferred-height: 112px;
+    max-height: 112px;
+    vertical-stretch: 0;
+
+    Text {
+      text: root.tr("rename.log_label", root.language_index);
+      x: 12px;
+      y: 10px;
+      font-weight: 600;
+      color: FluentTheme.text;
+    }
+
+    Rectangle {
+      x: 1px;
+      y: 34px;
+      width: parent.width - 2px;
+      height: parent.height - 35px;
+      background: FluentTheme.surface;
+
+      status_body := TextEdit {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 16px;
+        text: root.status_text;
+        read-only: true;
+        wrap: char-wrap;
       }
     }
   }

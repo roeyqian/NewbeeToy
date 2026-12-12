@@ -1,5 +1,6 @@
-import { LineEdit, Palette, TextEdit } from "std-widgets.slint";
-import { AppButton } from "../components.slint";
+import { FluentTheme } from "../theme.slint";
+import { LineEdit, TextEdit, Palette } from "std-widgets.slint";
+import { AppButton, TableCell } from "../components.slint";
 
 export struct FolderStylePreviewRow {
   folder_path: string,
@@ -10,8 +11,9 @@ export struct FolderStylePreviewRow {
 export component FolderStyleEditorWindow inherits Window {
   title: root.tr("folderstyle.editor.title", root.language_index);
   icon: @image-url("../../assets/icon.png");
-  background: Palette.background;
-  default-font-family: "Noto Serif SC";
+  background: FluentTheme.canvas;
+  default-font-family: FluentTheme.font-family;
+  default-font-size: FluentTheme.body-size;
   preferred-width: 900px;
   preferred-height: 520px;
   min-width: 840px;
@@ -20,6 +22,12 @@ export component FolderStyleEditorWindow inherits Window {
   in-out property <string> folder_path;
   in-out property <string> ini_content;
   in-out property <int> language_index;
+  in property <int> theme_index;
+  changed theme_index => {
+    Palette.color-scheme = root.theme_index == 1 ? ColorScheme.dark
+      : root.theme_index == 2 ? ColorScheme.light : ColorScheme.unknown;
+  }
+
   pure callback tr(string, int) -> string;
 
   callback accept_request(string);
@@ -39,20 +47,20 @@ export component FolderStyleEditorWindow inherits Window {
   }
 
   VerticalLayout {
-    padding: 14px;
+    padding: 16px;
     spacing: 12px;
 
     HorizontalLayout {
       spacing: 8px;
       Text {
         text: root.tr("folderstyle.editor.folder", root.language_index);
-        color: Palette.foreground;
+        color: FluentTheme.text;
         vertical-alignment: center;
       }
       Text {
         text: root.folder_path;
-        font-weight: 700;
-        color: Palette.alternate-foreground;
+        font-weight: 600;
+        color: FluentTheme.secondary;
         vertical-alignment: center;
         horizontal-stretch: 1;
         wrap: no-wrap;
@@ -62,17 +70,17 @@ export component FolderStyleEditorWindow inherits Window {
 
     Rectangle {
       border-width: 1px;
-      border-color: Palette.border;
-      border-radius: 8px;
-      background: Palette.background;
+      border-color: FluentTheme.card-stroke;
+      border-radius: 4px;
+      background: FluentTheme.surface;
       vertical-stretch: 1;
 
       Text {
         text: root.tr("folderstyle.editor.desktop_ini", root.language_index);
         x: 12px;
         y: 10px;
-        font-weight: 700;
-        color: Palette.foreground;
+        font-weight: 600;
+        color: FluentTheme.text;
       }
 
       TextEdit {
@@ -90,6 +98,7 @@ export component FolderStyleEditorWindow inherits Window {
       Rectangle { horizontal-stretch: 1; }
       AppButton {
         text: root.tr("folderstyle.editor.ok", root.language_index);
+        primary: true;
         min-width: 128px;
         preferred-width: 128px;
         max-width: 128px;
@@ -136,20 +145,20 @@ export component FolderStylePanel inherits VerticalLayout {
 
   Rectangle {
     border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
     vertical-stretch: 0;
 
     VerticalLayout {
       padding: 12px;
-      spacing: 10px;
+      spacing: 12px;
 
       HorizontalLayout {
         spacing: 8px;
         Text {
           text: root.tr("folderstyle.preset_name_label", root.language_index);
-          color: Palette.foreground;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         LineEdit {
@@ -182,7 +191,7 @@ export component FolderStylePanel inherits VerticalLayout {
         spacing: 8px;
         Text {
           text: root.tr("folderstyle.folder_label", root.language_index);
-          color: Palette.foreground;
+          color: FluentTheme.text;
           vertical-alignment: center;
         }
         LineEdit {
@@ -236,6 +245,7 @@ export component FolderStylePanel inherits VerticalLayout {
         }
         AppButton {
           text: root.tr("folderstyle.apply", root.language_index);
+          primary: true;
           min-width: 128px;
           horizontal-stretch: 1;
           clicked => {
@@ -249,56 +259,20 @@ export component FolderStylePanel inherits VerticalLayout {
 
   Rectangle {
     border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
-    min-width: 480px;
-    min-height: 100px;
-    vertical-stretch: 3;
-
-    Text {
-      text: root.tr("folderstyle.log", root.language_index);
-      x: 12px;
-      y: 10px;
-      font-weight: 700;
-      color: Palette.foreground;
-    }
-
-    Rectangle {
-      x: 1px;
-      y: 34px;
-      width: parent.width - 2px;
-      height: parent.height - 35px;
-      background: Palette.background;
-
-      TextEdit {
-        x: 8px;
-        y: 8px;
-        width: parent.width - 16px;
-        height: parent.height - 16px;
-        text: root.status_text;
-        read-only: true;
-        wrap: char-wrap;
-      }
-    }
-  }
-
-  Rectangle {
-    border-width: 1px;
-    border-color: Palette.border;
-    border-radius: 8px;
-    background: Palette.background;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
     clip: true;
     min-width: 640px;
     min-height: 180px;
-    vertical-stretch: 7;
+    vertical-stretch: 1;
 
     Text {
       text: root.tr("folderstyle.preview_title", root.language_index);
       x: 12px;
       y: 10px;
-      font-weight: 700;
-      color: Palette.foreground;
+      font-weight: 600;
+      color: FluentTheme.text;
     }
 
     Rectangle {
@@ -306,7 +280,7 @@ export component FolderStylePanel inherits VerticalLayout {
       y: 34px;
       width: parent.width - 2px;
       height: 28px;
-      background: Palette.control-background;
+      background: FluentTheme.subtle;
 
       HorizontalLayout {
         spacing: 8px;
@@ -318,21 +292,21 @@ export component FolderStylePanel inherits VerticalLayout {
           Text {
             text: root.tr("folderstyle.table.folder", root.language_index);
             width: parent.width;
-            font-weight: 700;
-            color: Palette.foreground;
+            font-weight: 600;
+            color: FluentTheme.text;
             vertical-alignment: center;
             wrap: no-wrap;
             overflow: elide;
           }
         }
         Rectangle {
-          width: 240px;
+          width: 160px;
           clip: true;
           Text {
             text: root.tr("folderstyle.table.note", root.language_index);
             width: parent.width;
-            font-weight: 700;
-            color: Palette.foreground;
+            font-weight: 600;
+            color: FluentTheme.text;
             vertical-alignment: center;
             wrap: no-wrap;
             overflow: elide;
@@ -340,18 +314,30 @@ export component FolderStylePanel inherits VerticalLayout {
         }
         Text {
           text: root.tr("folderstyle.table.status", root.language_index);
-          width: 108px;
-          font-weight: 700;
-          color: Palette.foreground;
+          width: 96px;
+          font-weight: 600;
+          color: FluentTheme.text;
           vertical-alignment: center;
           wrap: no-wrap;
           overflow: elide;
         }
         Text {
           text: "";
-          width: 400px;
+          width: 256px;
         }
       }
+    }
+
+    if (root.preview_rows.length == 0): Text {
+      x: 24px; y: 80px;
+      width: parent.width - 48px;
+      height: parent.height - 96px;
+      text: root.tr("common.preview_empty", root.language_index);
+      color: FluentTheme.secondary;
+      font-size: 14px;
+      horizontal-alignment: center;
+      vertical-alignment: center;
+      wrap: word-wrap;
     }
 
     Flickable {
@@ -370,8 +356,8 @@ export component FolderStylePanel inherits VerticalLayout {
 
         for row[i] in root.preview_rows : Rectangle {
           width: parent.width;
-          min-height: 30px;
-          background: Palette.background;
+          min-height: 36px;
+          background: mod(i, 2) == 0 ? FluentTheme.surface : FluentTheme.subtle;
 
           HorizontalLayout {
             spacing: 8px;
@@ -380,29 +366,30 @@ export component FolderStylePanel inherits VerticalLayout {
             Rectangle {
               horizontal-stretch: 1;
               clip: true;
-              LineEdit {
+              TableCell {
                 text: row.folder_path;
                 read-only: true;
                 width: parent.width;
               }
             }
             Rectangle {
-              width: 240px;
+              width: 160px;
               clip: true;
-              LineEdit {
+              TableCell {
                 text: row.info_tip_text;
                 read-only: true;
                 width: parent.width;
               }
             }
-            LineEdit {
+            TableCell {
               text: row.status_text;
               read-only: true;
-              width: 108px;
+              width: 96px;
             }
             AppButton {
               text: root.tr("folderstyle.move_up", root.language_index);
-              width: 128px;
+              subtle: true;
+              width: 80px;
               enabled: i > 0;
               clicked => {
                 root.move_up_request(i);
@@ -411,7 +398,8 @@ export component FolderStylePanel inherits VerticalLayout {
             }
             AppButton {
               text: root.tr("common.edit", root.language_index);
-              width: 128px;
+              subtle: true;
+              width: 80px;
               clicked => {
                 root.edit_row_request(i);
               }
@@ -419,7 +407,8 @@ export component FolderStylePanel inherits VerticalLayout {
             }
             AppButton {
               text: root.tr("common.remove", root.language_index);
-              width: 128px;
+              subtle: true;
+              width: 80px;
               clicked => {
                 root.remove_row_request(i);
               }
@@ -427,6 +416,44 @@ export component FolderStylePanel inherits VerticalLayout {
             }
           }
         }
+      }
+    }
+  }
+
+  Rectangle {
+    border-width: 1px;
+    border-color: FluentTheme.card-stroke;
+    border-radius: 4px;
+    background: FluentTheme.surface;
+    min-width: 480px;
+    min-height: 96px;
+    preferred-height: 112px;
+    max-height: 112px;
+    vertical-stretch: 0;
+
+    Text {
+      text: root.tr("folderstyle.log", root.language_index);
+      x: 12px;
+      y: 10px;
+      font-weight: 600;
+      color: FluentTheme.text;
+    }
+
+    Rectangle {
+      x: 1px;
+      y: 34px;
+      width: parent.width - 2px;
+      height: parent.height - 35px;
+      background: FluentTheme.surface;
+
+      TextEdit {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 16px;
+        text: root.status_text;
+        read-only: true;
+        wrap: char-wrap;
       }
     }
   }

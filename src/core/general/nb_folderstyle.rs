@@ -650,6 +650,7 @@ fn show_folderstyle_preset_manager(
   };
 
   manager.set_language_index(ui.get_language_index());
+  manager.set_theme_index(ui.get_theme_index());
   manager.on_tr(|key, language_index| t(language_index, key.as_str()).into());
   if let Err(err) = set_folderstyle_preset_manager_entries(&manager, folderstyle_path) {
     append_folderstyle_status_log(ui, "ERROR", &err);
@@ -777,6 +778,7 @@ fn show_folderstyle_editor(
   editor.set_folder_path(sanitize_ui_text(&draft.folder_path.to_string_lossy()).into());
   editor.set_ini_content(draft.content.into());
   editor.set_language_index(ui.get_language_index());
+  editor.set_theme_index(ui.get_theme_index());
   editor.on_tr(|key, language_index| t(language_index, key.as_str()).into());
 
   let editor_lifetime: Rc<RefCell<Option<FolderStyleEditorWindow>>> = Rc::new(RefCell::new(None));

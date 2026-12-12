@@ -1,78 +1,287 @@
-import { Palette } from "std-widgets.slint";
+import { FluentTheme } from "theme.slint";
 
 export component AppButton inherits Rectangle {
   in property <string> text;
   in property <bool> enabled: true;
+  in property <bool> primary: false;
+  in property <bool> subtle: false;
+  in property <bool> selected: false;
   out property <bool> has-focus <=> focus-scope.has-focus;
+  out property <bool> focus-visible: root.has-focus && root.keyboard-focus;
   out property <bool> pressed: root.enabled && touch-area.pressed;
   callback clicked;
+  private property <bool> hovered: touch-area.has-hover && root.enabled;
+  private property <bool> key-down: false;
+  private property <bool> keyboard-focus: false;
 
-  private property <bool> is-hovered: (touch-area.has-hover || root.has-focus) && root.enabled;
-  private property <bool> is-pressed: root.pressed;
-
-  min-width: 28px;
-  min-height: 30px;
-  preferred-height: 30px;
+  min-width: 32px;
+  min-height: FluentTheme.control-height;
+  preferred-height: FluentTheme.control-height;
+  max-height: FluentTheme.control-height;
   forward-focus: focus-scope;
   accessible-role: button;
   accessible-enabled: root.enabled;
   accessible-label: root.text;
-  accessible-action-default => {
-    root.clicked();
-  }
-  border-radius: 7px;
-  border-width: root.is-pressed ? 2px : 1px;
-  border-color: Palette.border;
-  background: Palette.control-background;
-  clip: true;
-
-  animate border-width { duration: 70ms; }
+  accessible-action-default => { if (root.enabled) { root.clicked(); } }
+  border-radius: FluentTheme.control-radius;
+  border-width: 1px;
+  border-color: root.focus-visible ? FluentTheme.text : (root.primary || root.subtle || root.selected ? #0000 : FluentTheme.stroke);
+  background: !root.enabled ? FluentTheme.subtle
+    : root.primary ? (root.pressed || root.key-down ? FluentTheme.brand-pressed : root.hovered ? FluentTheme.brand-hover : FluentTheme.brand)
+    : root.selected ? FluentTheme.selected
+    : root.pressed || root.key-down ? FluentTheme.pressed
+    : root.hovered ? FluentTheme.hover : root.subtle ? #0000 : FluentTheme.surface;
+  animate background { duration: 100ms; }
 
   Rectangle {
-    width: parent.width;
-    height: parent.height;
-    background: Palette.foreground;
-    opacity: root.enabled
-      ? (root.is-pressed ? 0.12 : (root.is-hovered ? 0.06 : 0))
-      : 0;
-
-    animate opacity { duration: 90ms; }
+    x: 2px; y: 2px;
+    width: parent.width - 4px; height: parent.height - 4px;
+    border-radius: 2px;
+    border-width: root.focus-visible ? 1px : 0px;
+    border-color: root.primary ? FluentTheme.on-brand : FluentTheme.text;
+    background: #0000;
   }
-
+  if root.selected: Rectangle {
+    x: 0px; y: (parent.height - 16px) / 2;
+    width: 3px; height: 16px;
+    border-radius: 2px;
+    background: FluentTheme.brand;
+  }
   Text {
-    x: 0px;
-    y: 0px;
-    width: parent.width;
-    height: parent.height;
+    x: 8px; width: parent.width - 16px; height: parent.height;
     text: root.text;
-    color: Palette.foreground;
-    opacity: root.enabled ? 1 : 0.45;
+    font-size: FluentTheme.body-size;
+    font-weight: 400;
+    color: !root.enabled ? FluentTheme.disabled : root.primary ? FluentTheme.on-brand : FluentTheme.text;
     horizontal-alignment: center;
     vertical-alignment: center;
-    wrap: no-wrap;
-    overflow: elide;
+    wrap: no-wrap; overflow: elide;
   }
-
   touch-area := TouchArea {
-    width: parent.width;
-    height: parent.height;
     enabled: root.enabled;
-    clicked => {
-      root.clicked();
+    mouse-cursor: MouseCursor.pointer;
+    pointer-event(event) => {
+      if (event.kind == PointerEventKind.down) { root.keyboard-focus = false; }
     }
+    clicked => { root.keyboard-focus = false; focus-scope.focus(); root.clicked(); }
   }
-
   focus-scope := FocusScope {
-    x: 0;
-    width: 0px;
     enabled: root.enabled;
-
+    // This layer follows the hit area in paint order. It must never consume
+    // the first pointer press just to focus itself.
+    focus-on-click: false;
+    focus-gained(reason) => {
+      if (reason != FocusReason.window-activation) {
+        root.keyboard-focus = reason == FocusReason.tab-navigation;
+      }
+    }
     key-pressed(event) => {
+      root.keyboard-focus = true;
       if (event.text == " " || event.text == "\n") {
-        root.clicked();
+        root.key-down = true;
         return accept;
       }
       return reject;
     }
+    key-released(event) => {
+      if (event.text == " " || event.text == "\n") {
+        if (root.key-down) { root.key-down = false; root.clicked(); }
+        return accept;
+      }
+      return reject;
+    }
+    changed has-focus => { if (!self.has-focus) { root.key-down = false; } }
+  }
+}
+
+// Keyboard activation and pointer feedback are shared by navigation and cards.
+export component ActionSurface inherits Rectangle {
+  in property <string> accessible-name;
+  in property <bool> selected: false;
+  out property <bool> hovered: pointer.has-hover;
+  out property <bool> pressed: pointer.pressed || root.key-down;
+  out property <bool> has-focus: keyboard.has-focus;
+  out property <bool> focus-visible: root.has-focus && root.keyboard-focus;
+  callback activated;
+  private property <bool> key-down: false;
+  private property <bool> keyboard-focus: false;
+  forward-focus: keyboard;
+  accessible-role: button;
+  accessible-label: root.accessible-name;
+  accessible-action-default => { root.activated(); }
+  border-radius: 4px;
+  background: pointer.pressed || root.key-down ? FluentTheme.pressed
+    : root.hovered ? FluentTheme.card-hover
+    : root.selected ? FluentTheme.selected : #0000;
+  animate background { duration: 100ms; }
+  // Children paint above this hit surface and do not create extra tab stops.
+  pointer := TouchArea {
+    mouse-cursor: MouseCursor.pointer;
+    pointer-event(event) => {
+      if (event.kind == PointerEventKind.down) { root.keyboard-focus = false; }
+    }
+    clicked => { root.keyboard-focus = false; keyboard.focus(); root.activated(); }
+  }
+  Rectangle {
+    x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px;
+    background: #0000; border-radius: 3px;
+    border-width: root.focus-visible ? 2px : 0px;
+    border-color: FluentTheme.text;
+  }
+  keyboard := FocusScope {
+    focus-on-click: false;
+    focus-gained(reason) => {
+      if (reason != FocusReason.window-activation) {
+        root.keyboard-focus = reason == FocusReason.tab-navigation;
+      }
+    }
+    key-pressed(event) => {
+      root.keyboard-focus = true;
+      if (event.text == " " || event.text == "\n") { root.key-down = true; return accept; }
+      return reject;
+    }
+    key-released(event) => {
+      if (event.text == " " || event.text == "\n") {
+        if (root.key-down) { root.key-down = false; root.activated(); }
+        return accept;
+      }
+      return reject;
+    }
+    changed has-focus => { if (!self.has-focus) { root.key-down = false; } }
+  }
+}
+
+export component NavigationItem inherits ActionSurface {
+  in property <string> text;
+  in property <image> icon;
+  accessible-name: root.text;
+  preferred-height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  if root.selected: Rectangle {
+    x: 0px; y: 10px; width: 3px; height: 16px;
+    border-radius: 2px; background: FluentTheme.brand;
+  }
+  Image { x: 12px; y: 8px; width: 20px; height: 20px; source: root.icon; colorize: FluentTheme.text; }
+  Text {
+    x: 44px; width: parent.width - 56px; height: parent.height;
+    text: root.text; color: FluentTheme.text; font-size: 14px;
+    vertical-alignment: center; overflow: elide;
+  }
+}
+
+export component BackButton inherits ActionSurface {
+  in property <string> label;
+  accessible-name: root.label;
+  width: 32px;
+  height: 32px;
+  Image {
+    x: 8px; y: 8px; width: 16px; height: 16px;
+    source: @image-url("icons/back.svg"); colorize: FluentTheme.text;
+  }
+}
+
+export component ToolCard inherits ActionSurface {
+  in property <string> title;
+  in property <string> description;
+  in property <image> icon;
+  callback opened;
+  accessible-name: root.title + ", " + root.description;
+  activated => { root.opened(); }
+  min-height: 72px;
+  preferred-height: max(72px, card-copy.preferred-height + 32px);
+  max-height: self.preferred-height;
+  border-width: 1px;
+  border-color: FluentTheme.card-stroke;
+  background: root.pressed ? FluentTheme.pressed : root.hovered ? FluentTheme.card-hover : FluentTheme.surface;
+  Image {
+    x: 20px; y: (parent.height - 22px) / 2;
+    width: 22px; height: 22px; source: root.icon; colorize: FluentTheme.text;
+  }
+  card-copy := VerticalLayout {
+    x: 60px; y: (parent.height - self.preferred-height) / 2;
+    width: parent.width - 112px;
+    height: self.preferred-height;
+    spacing: 2px;
+    Text { text: root.title; font-size: 14px; font-weight: 400; color: FluentTheme.text; }
+    Text { text: root.description; font-size: 12px; color: FluentTheme.secondary; wrap: word-wrap; }
+  }
+  Image {
+    x: parent.width - 30px; y: (parent.height - 12px) / 2;
+    width: 12px; height: 12px;
+    source: @image-url("icons/chevron.svg"); colorize: FluentTheme.text;
+  }
+}
+
+export component SettingsRow inherits Rectangle {
+  in property <string> title;
+  in property <string> description;
+  in property <image> icon;
+  min-height: 76px;
+  preferred-height: max(76px, copy.preferred-height + 32px);
+  max-height: self.preferred-height;
+  border-radius: 4px; border-width: 1px;
+  border-color: FluentTheme.card-stroke;
+  background: FluentTheme.surface;
+  Image { x: 20px; y: (parent.height - 22px) / 2; width: 22px; height: 22px; source: root.icon; colorize: FluentTheme.text; }
+  copy := VerticalLayout {
+    x: 60px; y: (parent.height - self.preferred-height) / 2;
+    width: parent.width - 308px;
+    height: self.preferred-height;
+    spacing: 2px;
+    Text { text: root.title; color: FluentTheme.text; font-size: 14px; }
+    Text { text: root.description; color: FluentTheme.secondary; font-size: 12px; wrap: word-wrap; }
+  }
+  Rectangle {
+    x: parent.width - 224px; y: (parent.height - 32px) / 2;
+    width: 200px; height: 32px;
+    @children
+  }
+}
+
+// Read-only table values stay selectable without an input box around each cell.
+export component TableCell inherits TextInput {
+  read-only: true;
+  single-line: true;
+  font-size: 13px;
+  color: FluentTheme.text;
+  selection-background-color: FluentTheme.brand;
+  selection-foreground-color: FluentTheme.on-brand;
+  vertical-alignment: center;
+}
+
+export component SearchField inherits Rectangle {
+  in property <string> placeholder;
+  in property <string> clear-label;
+  in-out property <string> text <=> input.text;
+  callback edited(string);
+  border-radius: 16px;
+  border-width: 1px;
+  border-color: input.has-focus ? FluentTheme.brand : FluentTheme.card-stroke;
+  background: FluentTheme.dark ? #2d2d2d : #ffffff;
+  forward-focus: input;
+  Image {
+    x: 12px; y: 8px; width: 16px; height: 16px;
+    source: @image-url("icons/search.svg"); colorize: FluentTheme.text;
+  }
+  if (root.text == ""): Text {
+    x: 40px; width: parent.width - 72px; height: parent.height;
+    text: root.placeholder; color: FluentTheme.secondary;
+    font-size: 14px; vertical-alignment: center;
+  }
+  input := TextInput {
+    x: 40px; width: parent.width - 72px; height: parent.height;
+    color: FluentTheme.text; font-size: 14px;
+    single-line: true; vertical-alignment: center;
+    selection-background-color: FluentTheme.brand;
+    selection-foreground-color: FluentTheme.on-brand;
+    accessible-label: root.placeholder;
+    edited => { root.edited(self.text); }
+  }
+  if (root.text != ""): ActionSurface {
+    x: parent.width - 30px; y: 4px; width: 24px; height: 24px;
+    accessible-name: root.clear-label;
+    activated => { root.text = ""; root.edited(""); input.focus(); }
+    Text { text: "×"; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; color: FluentTheme.secondary; font-size: 18px; }
   }
 }

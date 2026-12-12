@@ -17,7 +17,7 @@ use data::config::{
   save_config,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
+use slint::winit_030::WinitWindowAccessor;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -115,40 +115,11 @@ fn resolve_app_dir() -> PathBuf {
     .unwrap_or_else(|| PathBuf::from("."))
 }
 
-// Native DPI is independent of the interface scale used to fit the design.
-// Use it for persisted window geometry and positioning separate native dialogs.
+// Use native DPI for persisted window geometry and separate native dialogs.
 pub(crate) fn native_scale_factor(window: &slint::Window) -> f32 {
   window
     .with_winit_window(|window| window.scale_factor() as f32)
     .unwrap_or_else(|| window.scale_factor())
-}
-
-fn scale_interface(window: &slint::Window, size: slint::PhysicalSize) {
-  if size.width == 0 || size.height == 0 {
-    return;
-  }
-  let scale_factor = (size.width as f32 / 1280.0).min(size.height as f32 / 720.0);
-  window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor });
-  window.dispatch_event(slint::platform::WindowEvent::Resized {
-    size: size.to_logical(scale_factor),
-  });
-}
-
-fn setup_interface_scaling(window: &slint::Window) {
-  window.on_winit_window_event(|window, event| {
-    match event {
-      WindowEvent::Resized(size) => {
-        scale_interface(window, slint::PhysicalSize::new(size.width, size.height));
-      }
-      WindowEvent::ScaleFactorChanged { .. } => {
-        scale_interface(window, window.size());
-        return EventResult::PreventDefault;
-      }
-      _ => {}
-    }
-    EventResult::Propagate
-  });
-  scale_interface(window, window.size());
 }
 
 fn apply_window_lock(window: &slint::Window, locked: bool) {
@@ -529,6 +500,11 @@ fn main() -> Result<(), slint::PlatformError> {
   ui.on_pick_unlock_folder(|start_path| pick_folder_path(start_path.as_str()));
 
   ui.on_tr(|key, language_index| t(language_index, key.as_str()).into());
+  ui.on_matches_search(|text, query| {
+    text
+      .to_lowercase()
+      .contains(query.trim().to_lowercase().as_str())
+  });
 
   ui.on_set_language_request({
     let ui_handle = ui.as_weak();
@@ -598,7 +574,6 @@ fn main() -> Result<(), slint::PlatformError> {
   });
 
   ui.show()?;
-  setup_interface_scaling(ui.window());
   apply_window_lock(ui.window(), app_config.window.lock_window);
   schedule_window_lock_reapply(&ui);
 

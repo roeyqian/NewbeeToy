@@ -1,0 +1,30 @@
+import { Palette } from "std-widgets.slint";
+
+// Fluent 2 semantic aliases, shared by every page and auxiliary window.
+export global FluentTheme {
+  // The resolved Fluent palette also covers ColorScheme.unknown (follow OS).
+  out property <bool> dark: Palette.background == #1c1c1c;
+  out property <color> canvas: dark ? #202020 : #f5f5f5;
+  out property <color> surface: dark ? #2b2b2b : #ffffff;
+  out property <color> subtle: dark ? #242424 : #f9f9f9;
+  out property <color> hover: dark ? #333333 : #f0f0f0;
+  out property <color> pressed: dark ? #343434 : #e5e5e5;
+  out property <color> stroke: dark ? #525252 : #d1d1d1;
+  out property <color> divider: dark ? #343434 : #e5e5e5;
+  out property <color> text: dark ? #ffffff : #242424;
+  out property <color> secondary: dark ? #c5c5c5 : #606060;
+  out property <color> disabled: dark ? #707070 : #bdbdbd;
+  out property <color> brand: dark ? #60cdff : #005fb8;
+  out property <color> brand-hover: dark ? #78d5ff : #0056a6;
+  out property <color> brand-pressed: dark ? #4cc2ff : #004e95;
+  out property <color> selected: dark ? #2d2d2d : #eaeaea;
+  out property <color> on-brand: dark ? #000000 : #ffffff;
+  out property <color> danger: dark ? #f1707b : #b10e1c;
+  out property <color> card-stroke: dark ? #ffffff08 : #0000000f;
+  out property <color> card-hover: dark ? #323232 : #f6f6f6;
+  out property <length> control-radius: 4px;
+  out property <length> card-radius: 4px;
+  out property <length> control-height: 32px;
+  out property <length> body-size: 14px;
+  out property <string> font-family: "Segoe UI";
+}
