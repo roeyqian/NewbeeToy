@@ -318,7 +318,7 @@ fn pick_sysenv_value_entry_path(start_path: &str) -> Option<String> {
 }
 
 fn apply_value_editor_window_config(editor: &SysenvValueEditorWindow, ui: &MainWindow) {
-  let scale_factor = ui.window().scale_factor();
+  let scale_factor = crate::native_scale_factor(ui.window());
   let parent_size = ui.window().size().to_logical(scale_factor);
   let parent_position = ui.window().position().to_logical(scale_factor);
   let parent_width = parent_size.width;
@@ -357,7 +357,7 @@ fn schedule_value_editor_window_config_apply(editor: &SysenvValueEditorWindow, u
 }
 
 fn apply_preset_manager_window_config(manager: &PresetManagerWindow, ui: &MainWindow) {
-  let scale_factor = ui.window().scale_factor();
+  let scale_factor = crate::native_scale_factor(ui.window());
   let parent_size = ui.window().size().to_logical(scale_factor);
   let parent_position = ui.window().position().to_logical(scale_factor);
   let manager_width = parent_size.width * 3.0 / 5.0;

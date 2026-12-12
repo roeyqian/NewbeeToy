@@ -17,6 +17,7 @@ use data::config::{
   save_config,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -112,6 +113,42 @@ fn resolve_app_dir() -> PathBuf {
     .and_then(|path| path.parent().map(|parent| parent.to_path_buf()))
     .or_else(|| std::env::current_dir().ok())
     .unwrap_or_else(|| PathBuf::from("."))
+}
+
+// Native DPI is independent of the interface scale used to fit the design.
+// Use it for persisted window geometry and positioning separate native dialogs.
+pub(crate) fn native_scale_factor(window: &slint::Window) -> f32 {
+  window
+    .with_winit_window(|window| window.scale_factor() as f32)
+    .unwrap_or_else(|| window.scale_factor())
+}
+
+fn scale_interface(window: &slint::Window, size: slint::PhysicalSize) {
+  if size.width == 0 || size.height == 0 {
+    return;
+  }
+  let scale_factor = (size.width as f32 / 1280.0).min(size.height as f32 / 720.0);
+  window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor });
+  window.dispatch_event(slint::platform::WindowEvent::Resized {
+    size: size.to_logical(scale_factor),
+  });
+}
+
+fn setup_interface_scaling(window: &slint::Window) {
+  window.on_winit_window_event(|window, event| {
+    match event {
+      WindowEvent::Resized(size) => {
+        scale_interface(window, slint::PhysicalSize::new(size.width, size.height));
+      }
+      WindowEvent::ScaleFactorChanged { .. } => {
+        scale_interface(window, window.size());
+        return EventResult::PreventDefault;
+      }
+      _ => {}
+    }
+    EventResult::Propagate
+  });
+  scale_interface(window, window.size());
 }
 
 fn apply_window_lock(window: &slint::Window, locked: bool) {
@@ -394,7 +431,10 @@ fn collect_runtime_config(ui: &MainWindow, app_dir: &Path) -> AppConfig {
   config.paths.folderstyle_preset_name = ui.get_folderstyle_preset_name().to_string();
 
   if !config.window.fullscreen {
-    let current_size = ui.window().size().to_logical(ui.window().scale_factor());
+    let current_size = ui
+      .window()
+      .size()
+      .to_logical(native_scale_factor(ui.window()));
     config.window.width = current_size.width.max(0.0) as u32;
     config.window.height = current_size.height.max(0.0) as u32;
 
@@ -402,7 +442,7 @@ fn collect_runtime_config(ui: &MainWindow, app_dir: &Path) -> AppConfig {
       let current_position = ui
         .window()
         .position()
-        .to_logical(ui.window().scale_factor());
+        .to_logical(native_scale_factor(ui.window()));
       config.window.x = current_position.x.round() as i32;
       config.window.y = current_position.y.round() as i32;
     }
@@ -467,6 +507,9 @@ fn main() -> Result<(), slint::PlatformError> {
     show_base_config_save_error(&app_dir, &error);
   }
 
+  slint::BackendSelector::new()
+    .backend_name("winit".into())
+    .select()?;
   let ui = MainWindow::new()?;
   load_external_fonts(&app_dir);
   ui.set_app_version(APP_VERSION.into());
@@ -554,6 +597,8 @@ fn main() -> Result<(), slint::PlatformError> {
     }
   });
 
+  ui.show()?;
+  setup_interface_scaling(ui.window());
   apply_window_lock(ui.window(), app_config.window.lock_window);
   schedule_window_lock_reapply(&ui);
 

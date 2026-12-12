@@ -562,7 +562,7 @@ fn notify_shell_updated(path: &Path) {
 }
 
 fn apply_editor_window_config(editor: &FolderStyleEditorWindow, ui: &MainWindow) {
-  let scale_factor = ui.window().scale_factor();
+  let scale_factor = crate::native_scale_factor(ui.window());
   let parent_size = ui.window().size().to_logical(scale_factor);
   let parent_position = ui.window().position().to_logical(scale_factor);
   let editor_width = parent_size.width * 3.0 / 4.0;
@@ -599,7 +599,7 @@ fn schedule_editor_window_config_apply(editor: &FolderStyleEditorWindow, ui: &Ma
 }
 
 fn apply_preset_manager_window_config(manager: &PresetManagerWindow, ui: &MainWindow) {
-  let scale_factor = ui.window().scale_factor();
+  let scale_factor = crate::native_scale_factor(ui.window());
   let parent_size = ui.window().size().to_logical(scale_factor);
   let parent_position = ui.window().position().to_logical(scale_factor);
   let manager_width = parent_size.width * 3.0 / 5.0;

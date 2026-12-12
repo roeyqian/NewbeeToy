@@ -27,7 +27,7 @@ pub fn load_or_create_config_with_save_error(
 }
 
 pub fn save_config(exe_dir: &Path, config: &AppConfig) -> std::io::Result<()> {
-  ensure_base_config_layout(exe_dir)?;
+  std::fs::create_dir_all(config_dir(exe_dir))?;
   let config_path = base_toml_path(exe_dir);
   let content = toml::to_string_pretty(config).map_err(std::io::Error::other)?;
   std::fs::write(config_path, content)
@@ -52,4 +52,28 @@ pub fn base_toml_path(exe_dir: &Path) -> PathBuf {
 fn read_config_path(path: &Path) -> Result<AppConfig, String> {
   let raw = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
   toml::from_str::<AppConfig>(&raw).map_err(|err| err.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn first_launch_creates_and_reloads_base_config() {
+    let unique = std::time::SystemTime::now()
+      .duration_since(std::time::UNIX_EPOCH)
+      .unwrap()
+      .as_nanos();
+    let dir =
+      std::env::temp_dir().join(format!("newbeetoy-config-{}-{unique}", std::process::id()));
+    let (mut config, error) = load_or_create_config_with_save_error(&dir);
+    assert!(error.is_none());
+    assert!(base_toml_path(&dir).is_file());
+    config.window.width = 1100;
+    save_config(&dir, &config).unwrap();
+    let (loaded, error) = load_or_create_config_with_save_error(&dir);
+    assert!(error.is_none());
+    assert_eq!(loaded.window.width, 1100);
+    std::fs::remove_dir_all(&dir).unwrap();
+  }
 }
