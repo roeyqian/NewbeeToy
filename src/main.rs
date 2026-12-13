@@ -481,8 +481,8 @@ fn main() -> Result<(), slint::PlatformError> {
   slint::BackendSelector::new()
     .backend_name("winit".into())
     .select()?;
-  let ui = MainWindow::new()?;
   load_external_fonts(&app_dir);
+  let ui = MainWindow::new()?;
   ui.set_app_version(APP_VERSION.into());
   ui.set_language_index(app_config.language.language_index());
   ui.set_theme_index(app_config.theme.theme_index());
