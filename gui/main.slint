@@ -26,7 +26,8 @@ export component MainWindow inherits Window {
   min-width: 1040px;
   min-height: 700px;
 
-  private property <length> sidebar-width: root.width < 1200px ? 240px : 304px;
+  private property <bool> feature-page: root.page_index >= 1 && root.page_index <= 6;
+  private property <length> sidebar-width: root.feature-page ? 0px : (root.width < 1200px ? 240px : 304px);
   in-out property <string> search-text;
   private property <bool> searching: root.search-text != "";
   pure callback matches_search(string, string) -> bool;
@@ -160,8 +161,8 @@ export component MainWindow inherits Window {
     }
   }
 
-  // A quiet, frameless navigation pane stays available on every tool page.
-  Rectangle {
+  // Tool lists and settings retain navigation; feature pages use the whole window.
+  if (!root.feature-page): Rectangle {
     x: 0px; y: 0px;
     width: root.sidebar-width;
     height: root.height;
@@ -203,12 +204,12 @@ export component MainWindow inherits Window {
     }
   }
 
-  // The content column is centered in the remaining area, capped at 1000 DIP.
+  // Tool lists and settings keep their original width; feature pages fill the window.
   Rectangle {
     x: root.sidebar-width;
     width: root.width - root.sidebar-width;
     height: root.height;
-    Rectangle {
+    if (!root.feature-page): Rectangle {
       x: 0px; y: 0px; width: parent.width;
       height: 56px;
       search := SearchField {
@@ -221,22 +222,22 @@ export component MainWindow inherits Window {
       }
     }
     Rectangle {
-      x: max(32px, (parent.width - 1000px) / 2);
-      y: 64px;
-      width: min(1000px, parent.width - 64px);
-      height: parent.height - 88px;
+      x: !root.feature-page ? max(32px, (parent.width - 1000px) / 2) : 24px;
+      y: !root.feature-page ? 64px : 16px;
+      width: !root.feature-page ? min(1000px, parent.width - 64px) : parent.width - 48px;
+      height: parent.height - self.y - 24px;
       VerticalLayout {
         spacing: 24px;
         Rectangle {
           height: 44px;
-          if (root.page_index != 0): BackButton {
-            x: -36px; y: 6px;
+          if (root.feature-page): BackButton {
+            x: 0px; y: 6px;
             label: root.tr("main.back", root.language_index);
             activated => { root.page_index = 0; }
           }
           Text {
-            x: 0px; y: 0px;
-            width: parent.width; height: parent.height;
+            x: root.feature-page ? 44px : 0px; y: 0px;
+            width: parent.width - self.x; height: parent.height;
             text: root.searching && root.page_index == 0 ? root.tr("main.search_results", root.language_index)
             : root.page_index == 7 ? root.tr("main.settings", root.language_index)
             : root.page_index == 0 ? (root.category_index == 0 ? root.tr("main.tools.general", root.language_index) : root.category_index == 1 ? root.tr("main.tools.produce", root.language_index) : root.tr("main.tools.system", root.language_index))
