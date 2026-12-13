@@ -1,11 +1,10 @@
 [main]
-home = "ホーム"
 clear_search = "検索をクリア"
 settings = "設定"
 search = "ツールを検索"
 search_results = "検索結果"
 search_empty = "一致するツールがありません。別のキーワードをお試しください。"
-back = "ホームへ戻る"
+back = "戻る"
 categories = "カテゴリ"
 open = "モジュールを開く"
 options = "オプション"

@@ -32,24 +32,24 @@ export component MainWindow inherits Window {
   pure callback matches_search(string, string) -> bool;
   private property <bool> show-rename: root.searching
     ? root.matches_search("Newbee rename " + root.tr("main.rename.title", root.language_index) + " " + root.tr("main.rename.desc", root.language_index), root.search-text)
-    : root.category_index == -1 || root.category_index == 0;
+    : root.category_index == 0;
   private property <bool> show-unlock: root.searching
     ? root.matches_search("Newbee unlock " + root.tr("main.unlock.title", root.language_index) + " " + root.tr("main.unlock.desc", root.language_index), root.search-text)
-    : root.category_index == -1 || root.category_index == 0;
+    : root.category_index == 0;
   private property <bool> show-folderstyle: root.searching
     ? root.matches_search("Newbee Folder Style folderstyle " + root.tr("main.folderstyle.title", root.language_index) + " " + root.tr("main.folderstyle.desc", root.language_index), root.search-text)
-    : root.category_index == -1 || root.category_index == 0;
+    : root.category_index == 0;
   private property <bool> show-icon: root.searching
     ? root.matches_search("Newbee icon " + root.tr("main.icon.title", root.language_index) + " " + root.tr("main.icon.desc", root.language_index), root.search-text)
-    : root.category_index == -1 || root.category_index == 1;
+    : root.category_index == 1;
   private property <bool> show-markdown: root.searching
     ? root.matches_search("Newbee markdown " + root.tr("main.markdown.title", root.language_index) + " " + root.tr("main.markdown.desc", root.language_index), root.search-text)
-    : root.category_index == -1 || root.category_index == 1;
+    : root.category_index == 1;
   private property <bool> show-sysenv: root.searching
     ? root.matches_search("Newbee System Environment sysenv " + root.tr("main.sysenv.title", root.language_index) + " " + root.tr("main.sysenv.desc", root.language_index), root.search-text)
-    : root.category_index == -1 || root.category_index == 2;
+    : root.category_index == 2;
   in-out property <int> page_index: 0;
-  in-out property <int> category_index: -1;
+  in-out property <int> category_index: 0;
   in-out property <string> folder_path;
   in-out property <string> find_text;
   in-out property <string> replace_text;
@@ -176,12 +176,6 @@ export component MainWindow inherits Window {
         Text { x: 60px; y: 30px; text: root.app_version; color: FluentTheme.secondary; font-size: 12px; }
       }
       NavigationItem {
-        text: root.tr("main.home", root.language_index);
-        icon: @image-url("icons/home.svg");
-        selected: root.category_index == -1 && root.page_index != 7 && !root.searching;
-        activated => { root.search-text = ""; root.category_index = -1; root.page_index = 0; }
-      }
-      NavigationItem {
         text: root.tr("main.category.general", root.language_index);
         icon: @image-url("icons/general.svg");
         selected: root.category_index == 0 && root.page_index != 7 && !root.searching;
@@ -245,7 +239,6 @@ export component MainWindow inherits Window {
             width: parent.width; height: parent.height;
             text: root.searching && root.page_index == 0 ? root.tr("main.search_results", root.language_index)
             : root.page_index == 7 ? root.tr("main.settings", root.language_index)
-            : root.page_index == 0 && root.category_index == -1 ? root.tr("main.home", root.language_index)
             : root.page_index == 0 ? (root.category_index == 0 ? root.tr("main.tools.general", root.language_index) : root.category_index == 1 ? root.tr("main.tools.produce", root.language_index) : root.tr("main.tools.system", root.language_index))
             : root.page_index == 1 ? root.tr("main.rename.title", root.language_index)
             : root.page_index == 2 ? root.tr("main.icon.title", root.language_index)
@@ -259,15 +252,10 @@ export component MainWindow inherits Window {
         }
         if (root.page_index == 0): ScrollView {
           viewport-width: self.width;
-          home-list := VerticalLayout {
+          VerticalLayout {
             width: parent.width;
             padding-right: 2px;
             spacing: 4px;
-            if (root.category_index == -1 && !root.searching): Text {
-              text: root.tr("main.tools.general", root.language_index);
-              color: FluentTheme.text; font-size: 14px; font-weight: 600;
-              height: 36px; vertical-alignment: center;
-            }
             if (root.show-rename): ToolCard {
               title: root.tr("main.rename.title", root.language_index);
               description: root.tr("main.rename.desc", root.language_index);
@@ -286,11 +274,6 @@ export component MainWindow inherits Window {
               icon: @image-url("icons/folder.svg");
               opened => { root.open_feature_request(5); }
             }
-            if (root.category_index == -1 && !root.searching): Text {
-              text: root.tr("main.tools.produce", root.language_index);
-              color: FluentTheme.text; font-size: 14px; font-weight: 600;
-              height: 36px; vertical-alignment: center;
-            }
             if (root.show-icon): ToolCard {
               title: root.tr("main.icon.title", root.language_index);
               description: root.tr("main.icon.desc", root.language_index);
@@ -302,11 +285,6 @@ export component MainWindow inherits Window {
               description: root.tr("main.markdown.desc", root.language_index);
               icon: @image-url("icons/markdown.svg");
               opened => { root.open_feature_request(6); }
-            }
-            if (root.category_index == -1 && !root.searching): Text {
-              text: root.tr("main.tools.system", root.language_index);
-              color: FluentTheme.text; font-size: 14px; font-weight: 600;
-              height: 36px; vertical-alignment: center;
             }
             if (root.show-sysenv): ToolCard {
               title: root.tr("main.sysenv.title", root.language_index);

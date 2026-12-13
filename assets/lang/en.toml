@@ -1,11 +1,10 @@
 [main]
-home = "Home"
 clear_search = "Clear search"
 settings = "Settings"
 search = "Find a tool"
 search_results = "Search results"
 search_empty = "No matching tools. Try another keyword."
-back = "Back to Home"
+back = "Back"
 categories = "Categories"
 open = "Open Module"
 options = "Options"

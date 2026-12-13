@@ -61,7 +61,7 @@ fn single_click_activates_controls_and_only_keyboard_focus_has_a_ring() {
   let ui = MainWindow::new().unwrap();
   ui.on_tr(|key, language| lang::t(language, key.as_str()).into());
   ui.set_theme_index(1);
-  ui.set_category_index(0);
+  assert_eq!(ui.get_category_index(), 0, "startup must show general tools");
   let opened = Rc::new(Cell::new(0));
   ui.on_open_feature_request({
     let opened = opened.clone();
@@ -105,7 +105,7 @@ fn single_click_activates_controls_and_only_keyboard_focus_has_a_ring() {
     "primary/secondary buttons must not consume the first press"
   );
 
-  click(&ui, 80., 198.);
+  click(&ui, 80., 158.);
   assert_eq!(
     ui.get_category_index(),
     1,
@@ -114,7 +114,7 @@ fn single_click_activates_controls_and_only_keyboard_focus_has_a_ring() {
   assert_eq!(ui.get_page_index(), 0);
   let pixels = render(&ui);
   save_review_image(&pixels, "mouse-focus");
-  let mouse_edge = pixels.as_slice()[182 * 1280 + 150];
+  let mouse_edge = pixels.as_slice()[142 * 1280 + 150];
   assert!(
     mouse_edge.r < 100 && mouse_edge.g < 100 && mouse_edge.b < 100,
     "mouse focus must not paint a white frame"
@@ -128,7 +128,7 @@ fn single_click_activates_controls_and_only_keyboard_focus_has_a_ring() {
   });
   let pixels = render(&ui);
   save_review_image(&pixels, "keyboard-focus");
-  let keyboard_edge = pixels.as_slice()[222 * 1280 + 150];
+  let keyboard_edge = pixels.as_slice()[182 * 1280 + 150];
   assert!(
     keyboard_edge.r > 220 && keyboard_edge.g > 220 && keyboard_edge.b > 220,
     "Tab navigation must retain a visible focus ring"
