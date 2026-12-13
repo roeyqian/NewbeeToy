@@ -14,7 +14,7 @@ use data::assets::fonts::load_external_fonts;
 use data::assets::lang::{init_i18n, normalize_language_index, sanitize_ui_text, t};
 use data::config::{
   AppConfig, base_toml_path, load_or_create_config, load_or_create_config_with_save_error,
-  save_config,
+  resolve_config_dir, save_config,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::winit_030::WinitWindowAccessor;
@@ -91,10 +91,10 @@ fn open_help_url(url: &str) {
   let _ = opener::open(url);
 }
 
-fn show_base_config_save_error(app_dir: &Path, error: &std::io::Error) {
-  let path = base_toml_path(app_dir);
+fn show_base_config_save_error(config_dir: &Path, error: &std::io::Error) {
+  let path = base_toml_path(config_dir);
   let description = format!(
-    "Unable to save configuration to:\n{}\n\n{}\n\nSettings changed in this session may not be preserved. Move NewbeeToy to a writable folder or run it with sufficient permissions.",
+    "Unable to save configuration to:\n{}\n\n{}\n\nSettings changed in this session may not be preserved. Check that your local application data folder is writable.",
     path.display(),
     error
   );
@@ -382,8 +382,8 @@ fn apply_path_defaults(ui: &MainWindow, config: &AppConfig) {
   ui.set_unlock_target_path(config.paths.unlock_target.clone().into());
 }
 
-fn collect_runtime_config(ui: &MainWindow, app_dir: &Path) -> AppConfig {
-  let mut config = load_or_create_config(app_dir);
+fn collect_runtime_config(ui: &MainWindow, config_dir: &Path) -> AppConfig {
+  let mut config = load_or_create_config(config_dir);
   config
     .language
     .set_language_index(normalize_language_index(ui.get_language_index()));
@@ -422,7 +422,7 @@ fn collect_runtime_config(ui: &MainWindow, app_dir: &Path) -> AppConfig {
   config
 }
 
-fn setup_feature_page(ui: &MainWindow, app_dir: &Path, page: FeaturePage, first_visit: bool) {
+fn setup_feature_page(ui: &MainWindow, config_dir: &Path, page: FeaturePage, first_visit: bool) {
   match page {
     FeaturePage::Rename => {
       if first_visit {
@@ -454,7 +454,7 @@ fn setup_feature_page(ui: &MainWindow, app_dir: &Path, page: FeaturePage, first_
     }
     FeaturePage::Sysenv => {
       if first_visit {
-        setup_sysenv_handlers(ui, app_dir);
+        setup_sysenv_handlers(ui, config_dir);
       } else {
         append_feature_ready_log(ui, 4);
       }
@@ -462,7 +462,7 @@ fn setup_feature_page(ui: &MainWindow, app_dir: &Path, page: FeaturePage, first_
     }
     FeaturePage::FolderStyle => {
       if first_visit {
-        setup_folderstyle_handlers(ui, app_dir);
+        setup_folderstyle_handlers(ui, config_dir);
       } else {
         append_feature_ready_log(ui, 5);
       }
@@ -470,12 +470,13 @@ fn setup_feature_page(ui: &MainWindow, app_dir: &Path, page: FeaturePage, first_
   }
 }
 
-fn main() -> Result<(), slint::PlatformError> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
   let app_dir = resolve_app_dir();
+  let config_dir = resolve_config_dir()?;
   init_i18n(&app_dir);
-  let (app_config, startup_config_save_error) = load_or_create_config_with_save_error(&app_dir);
+  let (app_config, startup_config_save_error) = load_or_create_config_with_save_error(&config_dir);
   if let Some(error) = startup_config_save_error {
-    show_base_config_save_error(&app_dir, &error);
+    show_base_config_save_error(&config_dir, &error);
   }
 
   slint::BackendSelector::new()
@@ -557,7 +558,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
   ui.on_open_feature_request({
     let ui_handle = ui.as_weak();
-    let app_dir = app_dir.clone();
+    let config_dir = config_dir.clone();
     let feature_state = Rc::clone(&feature_state);
     move |page| {
       let Some(ui) = ui_handle.upgrade() else {
@@ -566,7 +567,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
       if let Some(feature_page) = FeaturePage::from_index(page) {
         let first_visit = feature_state.borrow_mut().take_first_visit(feature_page);
-        setup_feature_page(&ui, &app_dir, feature_page, first_visit);
+        setup_feature_page(&ui, &config_dir, feature_page, first_visit);
       }
 
       ui.set_page_index(page);
@@ -579,9 +580,9 @@ fn main() -> Result<(), slint::PlatformError> {
 
   let run_result = ui.run();
 
-  let final_config = collect_runtime_config(&ui, &app_dir);
-  if let Err(error) = save_config(&app_dir, &final_config) {
-    show_base_config_save_error(&app_dir, &error);
+  let final_config = collect_runtime_config(&ui, &config_dir);
+  if let Err(error) = save_config(&config_dir, &final_config) {
+    show_base_config_save_error(&config_dir, &error);
   }
-  run_result
+  run_result.map_err(Into::into)
 }

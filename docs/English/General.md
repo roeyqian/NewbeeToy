@@ -49,15 +49,15 @@ The program treats the executable's directory as the application directory and u
 
 | Path                   | Purpose                                                                                                                            |
 |------------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| `config/base.toml`     | Text TOML main configuration — stores window state, language, recent paths, etc.                                                    |
-| `config/general.toml` | Text TOML configuration — stores folder-style group path lists.                                                                      |
-| `config/system.toml`  | Text TOML configuration — stores system environment variable preset snapshots.                                                       |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/base.toml`     | Text TOML main configuration — stores window state, language, recent paths, etc.                                                    |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/general.toml` | Text TOML configuration — stores folder-style group path lists.                                                                      |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/system.toml`  | Text TOML configuration — stores system environment variable preset snapshots.                                                       |
 | `assets/lang/*.toml`   | Runtime language tables. The app only reads the matching TOML files and does not generate or write translation files.               |
 | `assets/fonts/*.otf`   | Runtime font resources. `icon.ico` and `icon.png` are bundled directly into the exe.                                                |
 
-All application configuration is directly editable TOML text. When configuration is absent, the build script creates default `general.toml` and `system.toml` files in the runtime directory.
+All application configuration is editable TOML. On first launch, the application creates missing `base.toml`, `general.toml`, and `system.toml` files in `%LOCALAPPDATA%\RoeyQian\NewbeeToy` (normally `%USERPROFILE%\AppData\Local\RoeyQian\NewbeeToy`) and reads and writes settings there.
 
-If you copy `NewbeeToy.exe` to another location and run it standalone, ensure a writable directory is available and include the `assets` resource directory.
+The build does not copy resources or generate configuration. Place `assets/fonts` and `assets/lang` beside `NewbeeToy.exe` yourself; resources are only read from that location, with no source-tree fallback.
 
 ## Usage
 

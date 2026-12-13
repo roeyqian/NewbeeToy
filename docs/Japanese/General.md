@@ -49,15 +49,15 @@ target/release/NewbeeToy.exe
 
 | パス                     | 用途                                                                                        |
 |------------------------|-------------------------------------------------------------------------------------------|
-| `config/base.toml`     | テキスト TOML のメイン設定 — ウィンドウ状態、言語、最近のパスなどを保存。                                                |
-| `config/general.toml` | テキスト TOML 設定 — フォルダスタイルモジュールのグループ別パス一覧を保存。                                                |
-| `config/system.toml`  | テキスト TOML 設定 — システム環境変数モジュールのプリセットスナップショットを保存。                                             |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/base.toml`     | テキスト TOML のメイン設定 — ウィンドウ状態、言語、最近のパスなどを保存。                                                |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/general.toml` | テキスト TOML 設定 — フォルダスタイルモジュールのグループ別パス一覧を保存。                                                |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/system.toml`  | テキスト TOML 設定 — システム環境変数モジュールのプリセットスナップショットを保存。                                             |
 | `assets/lang/*.toml`   | 実行時言語テーブル。アプリは対応する TOML を読み取るだけで、翻訳ファイルの生成や書き込みは行いません。                                      |
 | `assets/fonts/*.otf`   | 実行時フォントリソース。`icon.ico` と `icon.png` は exe に直接バンドルされます。                                         |
 
-すべてのアプリケーション設定は、直接編集できる TOML テキストです。設定が存在しない場合、ビルドスクリプトは実行ディレクトリに既定の `general.toml` と `system.toml` を作成します。
+設定は編集可能な TOML です。初回起動時に、不足している `base.toml`、`general.toml`、`system.toml` を `%LOCALAPPDATA%\RoeyQian\NewbeeToy`（通常 `%USERPROFILE%\AppData\Local\RoeyQian\NewbeeToy`）に生成し、このディレクトリで設定を読み書きします。
 
-`NewbeeToy.exe` をスタンドアロンで別の場所にコピーして実行する場合は、書き込み可能なディレクトリを用意し、`assets` リソースディレクトリを同梱してください。
+ビルド時にはリソースのコピーや設定の生成を行いません。`assets/fonts` と `assets/lang` を `NewbeeToy.exe` と同じディレクトリに配置してください。リソースはこの場所からのみ読み取ります。
 
 ## 使い方
 

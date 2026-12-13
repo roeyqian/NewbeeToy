@@ -15,25 +15,6 @@ pub fn load_external_fonts(app_dir: &Path) {
   collection.load_fonts_from_paths(font_paths);
 }
 
-fn manifest_assets_dir() -> PathBuf {
-  Path::new(env!("CARGO_MANIFEST_DIR")).join(ASSETS_DIR_NAME)
-}
-
-fn runtime_assets_dir(app_dir: &Path) -> PathBuf {
-  app_dir.join(ASSETS_DIR_NAME)
-}
-
-fn asset_dir_candidates(app_dir: &Path) -> Vec<PathBuf> {
-  let runtime_dir = runtime_assets_dir(app_dir);
-  let manifest_dir = manifest_assets_dir();
-
-  if runtime_dir == manifest_dir {
-    vec![runtime_dir]
-  } else {
-    vec![runtime_dir, manifest_dir]
-  }
-}
-
 fn is_embedded_icon_asset(segments: &[&str]) -> bool {
   matches!(segments, [file_name] if EMBEDDED_ICON_ASSETS.contains(file_name))
 }
@@ -43,14 +24,12 @@ fn asset_dir_path(app_dir: &Path, segments: &[&str]) -> Option<PathBuf> {
     return None;
   }
 
-  asset_dir_candidates(app_dir)
-    .into_iter()
-    .map(|dir| {
-      segments
-        .iter()
-        .fold(dir, |path, segment| path.join(segment))
-    })
-    .find(|path| path.is_dir())
+  let path = segments
+    .iter()
+    .fold(app_dir.join(ASSETS_DIR_NAME), |path, segment| {
+      path.join(segment)
+    });
+  path.is_dir().then_some(path)
 }
 
 fn existing_font_paths(app_dir: &Path) -> Vec<PathBuf> {
@@ -63,4 +42,16 @@ fn existing_font_paths(app_dir: &Path) -> Vec<PathBuf> {
     .map(|file_name| font_dir.join(file_name))
     .filter(|path| path.is_file())
     .collect()
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn fonts_only_load_from_the_given_application_directory() {
+    let project_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    assert_eq!(existing_font_paths(project_dir).len(), FONT_FILES.len());
+    assert!(existing_font_paths(&project_dir.join("target/no-runtime-assets")).is_empty());
+  }
 }

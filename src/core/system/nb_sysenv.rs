@@ -1067,8 +1067,8 @@ fn reset_sysenv_panel(
   ui.set_sysenv_preview_rows(ModelRc::new(VecModel::from(Vec::<SysenvPreviewRow>::new())));
 }
 
-pub fn setup_sysenv_handlers(ui: &MainWindow, app_dir: &Path) {
-  let system_path = system_toml_path(app_dir);
+pub fn setup_sysenv_handlers(ui: &MainWindow, config_dir: &Path) {
+  let system_path = system_toml_path(config_dir);
   let preview_state: Rc<RefCell<SysenvPreviewState>> =
     Rc::new(RefCell::new(SysenvPreviewState::default()));
   let apply_armed: Rc<RefCell<Option<EnvironmentScope>>> = Rc::new(RefCell::new(None));

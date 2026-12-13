@@ -49,15 +49,15 @@ target/release/NewbeeToy.exe
 
 | 路径                   | 用途                                                             |
 |----------------------|----------------------------------------------------------------|
-| `config/base.toml`   | 文本 TOML 主配置，保存窗口状态、语言、最近路径等。                                     |
-| `config/general.toml` | 文本 TOML 配置，保存文件夹样式模块的分组路径列表。                                    |
-| `config/system.toml`  | 文本 TOML 配置，保存系统环境变量模块的预设快照。                                     |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/base.toml`   | 文本 TOML 主配置，保存窗口状态、语言、最近路径等。                                     |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/general.toml` | 文本 TOML 配置，保存文件夹样式模块的分组路径列表。                                    |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/system.toml`  | 文本 TOML 配置，保存系统环境变量模块的预设快照。                                     |
 | `assets/lang/*.toml` | 运行时语言表。程序只读取对应 TOML，不会自动生成或写入翻译文件。                             |
 | `assets/fonts/*.otf` | 运行时字体资源。`icon.ico` 和 `icon.png` 会直接封装进 exe。                         |
 
-所有应用配置均为可直接编辑的 TOML 文本。构建脚本会在运行目录中缺少配置时生成默认的 `general.toml` 和 `system.toml`。
+所有应用配置均为可直接编辑的 TOML 文本。程序首次运行时会在 `%LOCALAPPDATA%\RoeyQian\NewbeeToy`（通常为 `%USERPROFILE%\AppData\Local\RoeyQian\NewbeeToy`）自动生成缺失的 `base.toml`、`general.toml` 和 `system.toml`，之后从该目录读写配置。
 
-如果将 `NewbeeToy.exe` 单独复制到其他位置运行，建议同时准备可写目录，并带上 `assets` 资源目录。
+构建只生成程序，不复制资源或生成配置。移动 `NewbeeToy.exe` 时，请自行将 `assets/fonts` 和 `assets/lang` 放到 exe 同级目录；资源只从这里读取，不回退到源码目录。
 
 ## 使用说明
 

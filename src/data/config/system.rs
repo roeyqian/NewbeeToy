@@ -1,13 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use super::config_dir;
 use crate::data::schema;
 
 const SYSTEM_FILE_NAME: &str = "system.toml";
 pub use schema::{SystemConfig, SystemPresetConfig};
 
-pub fn system_toml_path(exe_dir: &Path) -> PathBuf {
-  config_dir(exe_dir).join(SYSTEM_FILE_NAME)
+pub fn system_toml_path(config_dir: &Path) -> PathBuf {
+  config_dir.join(SYSTEM_FILE_NAME)
 }
 
 pub fn read_system_toml_path(path: &Path) -> Result<SystemConfig, String> {

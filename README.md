@@ -39,7 +39,7 @@ See `docs/` for project documentation organized by language, including feature d
 | `src/core/system/` | System and user environment variable management |
 | `src/data/` | Configuration schemas, TOML persistence, fonts, and localization |
 | `tests/` | Headless Slint interface interaction tests |
-| `build.rs` | Slint compilation, Windows icon embedding, runtime asset copying, and default configuration generation |
+| `build.rs` | Slint compilation and Windows icon embedding |
 | `docs/` | Multilingual documentation |
 
 `gui/` defines the interface, `src/core/` implements the tools, and `src/data/` handles configuration and resources. `src/main.rs` connects the interface to the feature handlers.
@@ -62,9 +62,9 @@ To build the release executable:
 cargo build --release
 ```
 
-The executable is written to `target/release/NewbeeToy.exe`. The build script copies language tables and fonts into `target/release/assets/` and creates default `config/general.toml` and `config/system.toml` files when they are missing. Application icons are embedded in the executable.
+The executable is written to `target/release/NewbeeToy.exe`. The build script only compiles the interface and embeds application icons; it does not copy runtime resources or generate configuration files.
 
-The application uses the executable's directory for runtime assets and configuration. When moving the app, include the adjacent `assets/` directory and keep the destination writable so settings can be saved. Include `config/` to preserve existing settings and presets. See the language guides for runtime file details.
+Place `assets/fonts/` and `assets/lang/` beside the executable yourself. Resources are read only from that location, with no fallback to the source tree. On first launch, the application creates `base.toml`, `general.toml`, and `system.toml` in `%LOCALAPPDATA%\RoeyQian\NewbeeToy` (normally `%USERPROFILE%\AppData\Local\RoeyQian\NewbeeToy`). Settings and presets are read and written there, independently of the executable location. Existing files are preserved. See the language guides for runtime file details.
 
 #### Checks
 

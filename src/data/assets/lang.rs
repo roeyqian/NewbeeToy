@@ -41,25 +41,6 @@ fn load_language_tables(app_dir: &Path) -> LangTables {
   }
 }
 
-fn manifest_assets_dir() -> PathBuf {
-  Path::new(env!("CARGO_MANIFEST_DIR")).join(ASSETS_DIR_NAME)
-}
-
-fn runtime_assets_dir(app_dir: &Path) -> PathBuf {
-  app_dir.join(ASSETS_DIR_NAME)
-}
-
-fn asset_dir_candidates(app_dir: &Path) -> Vec<PathBuf> {
-  let runtime_dir = runtime_assets_dir(app_dir);
-  let manifest_dir = manifest_assets_dir();
-
-  if runtime_dir == manifest_dir {
-    vec![runtime_dir]
-  } else {
-    vec![runtime_dir, manifest_dir]
-  }
-}
-
 fn is_embedded_icon_asset(segments: &[&str]) -> bool {
   matches!(segments, [file_name] if EMBEDDED_ICON_ASSETS.contains(file_name))
 }
@@ -69,14 +50,12 @@ fn asset_path(app_dir: &Path, segments: &[&str]) -> Option<PathBuf> {
     return None;
   }
 
-  asset_dir_candidates(app_dir)
-    .into_iter()
-    .map(|dir| {
-      segments
-        .iter()
-        .fold(dir, |path, segment| path.join(segment))
-    })
-    .find(|path| path.is_file())
+  let path = segments
+    .iter()
+    .fold(app_dir.join(ASSETS_DIR_NAME), |path, segment| {
+      path.join(segment)
+    });
+  path.is_file().then_some(path)
 }
 
 fn language_toml_path(app_dir: &Path, lang_code: &str) -> Option<PathBuf> {
@@ -217,6 +196,12 @@ mod tests {
     let project_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
     assert!(!load_language_toml(&project_dir, "zh").is_empty());
+  }
+
+  #[test]
+  fn missing_runtime_assets_do_not_fall_back_to_source_tree() {
+    let missing_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/no-runtime-assets");
+    assert!(load_language_toml(&missing_dir, "zh").is_empty());
   }
 
   #[test]

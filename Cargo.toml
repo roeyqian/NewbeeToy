@@ -3,6 +3,13 @@ name = "NewbeeToy"
 version = "1.4.0"
 edition = "2024"
 
+[[bin]]
+name = "NewbeeToy"
+path = "src/main.rs"
+
+[profile.release]
+strip = "symbols"
+
 [dependencies]
 slint = { version = "1.16.0", features = ["raw-window-handle-06", "unstable-fontique-08", "unstable-winit-030"] }
 rfd = "0.17.2"
@@ -18,5 +25,3 @@ pulldown-cmark = "0.13.4"
 [build-dependencies]
 winres = "0.1.12"
 slint-build = "1.16.0"
-serde = { version = "1.0.228", features = ["derive"] }
-toml = "1.1.2"

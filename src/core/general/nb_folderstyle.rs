@@ -110,8 +110,8 @@ fn append_folderstyle_status_log(ui: &MainWindow, _level: &str, message: &str) {
   );
 }
 
-fn folderstyle_config_path(app_dir: &Path) -> PathBuf {
-  general_toml_path(app_dir)
+fn folderstyle_config_path(config_dir: &Path) -> PathBuf {
+  general_toml_path(config_dir)
 }
 
 fn normalize_preset_name(raw_name: &str, language_index: i32) -> Result<String, String> {
@@ -841,8 +841,8 @@ fn show_folderstyle_editor(
   *editor_lifetime.borrow_mut() = Some(editor);
 }
 
-pub fn setup_folderstyle_handlers(ui: &MainWindow, app_dir: &Path) {
-  let folderstyle_path = folderstyle_config_path(app_dir);
+pub fn setup_folderstyle_handlers(ui: &MainWindow, config_dir: &Path) {
+  let folderstyle_path = folderstyle_config_path(config_dir);
   let preview_state: Rc<RefCell<FolderStylePreviewState>> =
     Rc::new(RefCell::new(FolderStylePreviewState::default()));
 

@@ -49,15 +49,15 @@ El programa trata el directorio del ejecutable como el directorio de la aplicaci
 
 | Ruta                   | Propósito                                                                                                                                                              |
 |------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `config/base.toml`     | Configuración principal en texto TOML — almacena el estado de la ventana, idioma, rutas recientes, etc.                                                                |
-| `config/general.toml` | Configuración TOML de texto — almacena las listas de rutas por grupo del módulo de estilo de carpetas.                                                                 |
-| `config/system.toml`  | Configuración TOML de texto — almacena instantáneas preestablecidas de variables de entorno del sistema.                                                               |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/base.toml`     | Configuración principal en texto TOML — almacena el estado de la ventana, idioma, rutas recientes, etc.                                                                |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/general.toml` | Configuración TOML de texto — almacena las listas de rutas por grupo del módulo de estilo de carpetas.                                                                 |
+| `%LOCALAPPDATA%/RoeyQian/NewbeeToy/system.toml`  | Configuración TOML de texto — almacena instantáneas preestablecidas de variables de entorno del sistema.                                                               |
 | `assets/lang/*.toml`   | Tablas de idioma en tiempo de ejecución. La app solo lee los TOML correspondientes y no genera ni escribe archivos de traducción.                                      |
 | `assets/fonts/*.otf`   | Recursos de fuentes en tiempo de ejecución. `icon.ico` e `icon.png` se empaquetan directamente en el exe.                                                             |
 
-Toda la configuración de la aplicación es texto TOML editable directamente. Cuando falta la configuración, el script de compilación crea archivos predeterminados `general.toml` y `system.toml` en el directorio de ejecución.
+La configuración es TOML editable. En el primer inicio, la aplicación crea los archivos que falten, `base.toml`, `general.toml` y `system.toml`, en `%LOCALAPPDATA%\RoeyQian\NewbeeToy` (normalmente `%USERPROFILE%\AppData\Local\RoeyQian\NewbeeToy`) y lee y escribe la configuración allí.
 
-Si copia `NewbeeToy.exe` a otra ubicación y lo ejecuta de forma independiente, asegúrese de que haya un directorio con permisos de escritura disponible e incluya el directorio de recursos `assets`.
+La compilación no copia recursos ni genera configuración. Coloque `assets/fonts` y `assets/lang` junto a `NewbeeToy.exe`; los recursos solo se leen desde esa ubicación.
 
 ## Guía de uso
 

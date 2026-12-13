@@ -1,13 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use super::config_dir;
 use crate::data::schema;
 
 const GENERAL_FILE_NAME: &str = "general.toml";
 pub use schema::{FolderStylePresetConfig, GeneralConfig};
 
-pub fn general_toml_path(exe_dir: &Path) -> PathBuf {
-  config_dir(exe_dir).join(GENERAL_FILE_NAME)
+pub fn general_toml_path(config_dir: &Path) -> PathBuf {
+  config_dir.join(GENERAL_FILE_NAME)
 }
 
 pub fn default_general_config() -> GeneralConfig {
