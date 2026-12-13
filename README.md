@@ -46,6 +46,8 @@ See `docs/` for project documentation organized by language, including feature d
 
 > Feature and configuration unit tests live alongside their Rust modules; interface interaction tests live in `tests/`.
 
+Unlock queries only the selected target and its entries, without enabling debug privileges or enumerating other processes' handles. Directory scans use a 4-second budget and may be incomplete. Termination is limited to verified regular processes in the current user session; system, critical, protected and unverifiable processes are blocked. Executable path and creation time are checked again before termination.
+
 ## Getting Started
 
 #### Build and Run

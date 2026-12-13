@@ -15,6 +15,7 @@ struct LockerInfo {
   is_system_process: bool,
   is_system_file: bool,
   note: String,
+  identity: Option<ProcessIdentity>,
 }
 
 #[derive(Clone)]
@@ -22,7 +23,6 @@ struct UnlockState {
   target_key: String,
   lockers: Vec<LockerInfo>,
   excluded_indices: HashSet<usize>,
-  system_process_removal_confirmed: bool,
 }
 
 impl UnlockState {
@@ -48,13 +48,11 @@ impl UnlockState {
     let removed_idx = *visible_indices.get(visible_row_index)?;
     let removed_name = self.lockers[removed_idx].process_name.clone();
     self.excluded_indices.insert(removed_idx);
-    self.system_process_removal_confirmed = false;
     Some(removed_name)
   }
 
   fn exclude_all_rows(&mut self) {
     self.excluded_indices = (0..self.lockers.len()).collect();
-    self.system_process_removal_confirmed = false;
   }
 }
 
@@ -67,27 +65,14 @@ enum ScanError {
 
 static WINDOWS_DIR_PREFIX: OnceLock<String> = OnceLock::new();
 
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct SystemHandleEntry {
-  object: usize,
-  unique_process_id: usize,
-  handle_value: usize,
-  granted_access: u32,
-  creator_back_trace_index: u16,
-  object_type_index: u16,
-  handle_attributes: u32,
-  reserved: u32,
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ProcessIdentity {
+  path: String,
+  created: (u32, u32),
 }
 
 #[link(name = "ntdll")]
 unsafe extern "system" {
-  fn NtQuerySystemInformation(
-    system_information_class: i32,
-    system_information: *mut std::ffi::c_void,
-    system_information_length: u32,
-    return_length: *mut u32,
-  ) -> i32;
   fn NtQueryInformationFile(
     file_handle: *mut std::ffi::c_void,
     io_status_block: *mut std::ffi::c_void,
@@ -97,7 +82,6 @@ unsafe extern "system" {
   ) -> i32;
 }
 
-const SYSTEM_EXTENDED_HANDLE_INFORMATION: i32 = 64;
 const STATUS_INFO_LENGTH_MISMATCH: i32 = 0xC000_0004u32 as i32;
 
 fn normalize_windows_path(path: &Path) -> String {
@@ -217,7 +201,7 @@ fn is_system_process(pid: u32, app_name: &str) -> bool {
 
   query_process_path(pid)
     .map(|path| is_windows_system_path(Path::new(&path)))
-    .unwrap_or(false)
+    .unwrap_or(true)
 }
 
 fn format_scan_error(language_index: i32, error: ScanError) -> String {
@@ -253,13 +237,8 @@ fn merge_lockers(merged: &mut HashMap<u32, LockerInfo>, row: LockerInfo) {
 fn scan_target_lockers(path: &Path, language_index: i32) -> Result<Vec<LockerInfo>, String> {
   let mut merged = HashMap::<u32, LockerInfo>::new();
 
-  // Restart Manager cannot inspect directories and is slow/fragile over many files. The
-  // handle-table scan covers the directory itself and every file below it in one pass.
-  for locker in scan_open_handle_lockers(path, language_index) {
-    merge_lockers(&mut merged, locker);
-  }
-  // Processes we cannot open (System, protected services) are invisible to the handle table
-  // scan; ask the filesystem about the target and its shallowest entries for those.
+  // Query only the chosen target and its entries; never enumerate or duplicate
+  // handles belonging to unrelated processes, and never enable debug privileges.
   for locker in scan_file_user_lockers(path, language_index, std::time::Duration::from_secs(4)) {
     merge_lockers(&mut merged, locker);
   }
@@ -278,6 +257,10 @@ fn scan_target_lockers(path: &Path, language_index: i32) -> Result<Vec<LockerInf
 
 fn sorted_lockers(merged: HashMap<u32, LockerInfo>) -> Vec<LockerInfo> {
   let mut lockers = merged.into_values().collect::<Vec<_>>();
+  for locker in &mut lockers {
+    locker.identity = query_process_identity(locker.pid);
+    locker.is_system_process |= locker.identity.is_none();
+  }
   lockers.sort_by(|a, b| {
     b.is_system_process
       .cmp(&a.is_system_process)
@@ -391,6 +374,7 @@ fn scan_lockers(paths: &[PathBuf], language_index: i32) -> Result<Vec<LockerInfo
       lockers.push(LockerInfo {
         process_name,
         pid,
+        identity: None,
         is_system_process: system_process,
         is_system_file,
         note: t(language_index, "unlock.note.locking"),
@@ -413,229 +397,8 @@ fn scan_lockers(paths: &[PathBuf], language_index: i32) -> Result<Vec<LockerInfo
   result
 }
 
-/// Enables SeDebugPrivilege (present but disabled in an elevated token). Without it elevated
-/// and SYSTEM-owned processes refuse PROCESS_DUP_HANDLE / PROCESS_TERMINATE even to an
-/// administrator. Silently does nothing for a non-elevated token.
-fn enable_debug_privilege() {
-  use windows_sys::Win32::Foundation::CloseHandle;
-  use windows_sys::Win32::Security::{
-    AdjustTokenPrivileges, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED,
-    TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES,
-  };
-  use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-
-  static ONCE: std::sync::Once = std::sync::Once::new();
-  ONCE.call_once(|| unsafe {
-    let mut token = std::ptr::null_mut();
-    if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES, &mut token) == 0 {
-      return;
-    }
-    let name: Vec<u16> = "SeDebugPrivilege ".encode_utf16().collect();
-    let mut privileges = TOKEN_PRIVILEGES {
-      PrivilegeCount: 1,
-      Privileges: [LUID_AND_ATTRIBUTES {
-        Luid: std::mem::zeroed(),
-        Attributes: SE_PRIVILEGE_ENABLED,
-      }],
-    };
-    if LookupPrivilegeValueW(std::ptr::null(), name.as_ptr(), &mut privileges.Privileges[0].Luid)
-      != 0
-    {
-      AdjustTokenPrivileges(
-        token,
-        0,
-        &privileges,
-        0,
-        std::ptr::null_mut(),
-        std::ptr::null_mut(),
-      );
-    }
-    CloseHandle(token);
-  });
-}
-
-fn scan_open_handle_lockers(path: &Path, language_index: i32) -> Vec<LockerInfo> {
-  use windows_sys::Win32::Foundation::{CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle};
-  use windows_sys::Win32::Storage::FileSystem::GetFileType;
-  use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcess, PROCESS_DUP_HANDLE};
-
-  use std::os::windows::io::AsRawHandle;
-
-  enable_debug_privilege();
-
-  // Open a file of our own first so we can learn the "File" object type index from the
-  // handle table; every other handle type (events, keys, sections...) can then be skipped
-  // without paying for a DuplicateHandle call.
-  let probe = std::env::current_exe().ok().and_then(|p| std::fs::File::open(p).ok());
-  let Some(buffer) = query_system_handle_buffer() else {
-    return Vec::new();
-  };
-  let header_size = std::mem::size_of::<usize>() * 2;
-  if buffer.len() < header_size {
-    return Vec::new();
-  }
-
-  let count = unsafe { (buffer.as_ptr() as *const usize).read_unaligned() };
-  let entry_size = std::mem::size_of::<SystemHandleEntry>();
-  let count = count.min((buffer.len() - header_size) / entry_size);
-  let read_entry = |index: usize| unsafe {
-    (buffer.as_ptr().add(header_size + index * entry_size) as *const SystemHandleEntry)
-      .read_unaligned()
-  };
-  let file_type_index = probe.as_ref().and_then(|file| {
-    let raw = file.as_raw_handle() as usize;
-    let own_pid = std::process::id() as usize;
-    (0..count)
-      .map(&read_entry)
-      .find(|e| e.unique_process_id == own_pid && e.handle_value == raw)
-      .map(|e| e.object_type_index)
-  });
-  let mut name_buffer = vec![0u16; 32768];
-  let target = normalize_windows_path(path);
-  let target_prefix = format!("{}\\", target);
-  let target_is_directory = path.is_dir();
-  let mut processes = HashMap::new();
-  let mut merged = HashMap::new();
-  let current_process = unsafe { GetCurrentProcess() };
-
-  for index in 0..count {
-    let entry = read_entry(index);
-    if file_type_index.is_some_and(|t| t != entry.object_type_index) {
-      continue;
-    }
-    let pid = entry.unique_process_id as u32;
-    if pid == 0 || pid == 4 || pid == std::process::id() {
-      continue;
-    }
-    // Already known to be locking the target; no need to inspect its other handles.
-    if merged.contains_key(&pid) {
-      continue;
-    }
-
-    let process = *processes
-      .entry(pid)
-      .or_insert_with(|| unsafe { OpenProcess(PROCESS_DUP_HANDLE, 0, pid) });
-    if process.is_null() {
-      continue;
-    }
-
-    let mut duplicated = std::ptr::null_mut();
-    if unsafe {
-      DuplicateHandle(
-        process,
-        entry.handle_value as _,
-        current_process,
-        &mut duplicated,
-        0,
-        0,
-        DUPLICATE_SAME_ACCESS,
-      )
-    } == 0
-    {
-      continue;
-    }
-
-    let handle_path = final_path_for_handle(
-      duplicated,
-      unsafe { GetFileType(duplicated) },
-      &mut name_buffer,
-    );
-    unsafe {
-      CloseHandle(duplicated);
-    }
-    let Some(handle_path) = handle_path else {
-      continue;
-    };
-    if !(handle_path == target || (target_is_directory && handle_path.starts_with(&target_prefix)))
-    {
-      continue;
-    }
-
-    let process_name = query_process_path(pid)
-      .and_then(|process_path| {
-        Path::new(&process_path)
-          .file_name()
-          .map(|name| name.to_string_lossy().to_string())
-      })
-      .unwrap_or_else(|| format!("PID {}", pid));
-    merge_lockers(
-      &mut merged,
-      LockerInfo {
-        process_name: process_name.clone(),
-        pid,
-        is_system_process: is_system_process(pid, &process_name),
-        is_system_file: is_windows_system_path(path),
-        note: t(language_index, "unlock.note.locking"),
-      },
-    );
-  }
-
-  for process in processes.into_values() {
-    if !process.is_null() {
-      unsafe {
-        CloseHandle(process);
-      }
-    }
-  }
-  sorted_lockers(merged)
-}
-
-fn query_system_handle_buffer() -> Option<Vec<u8>> {
-  let mut buffer = vec![0u8; 1024 * 1024];
-  loop {
-    let mut required = 0u32;
-    let status = unsafe {
-      NtQuerySystemInformation(
-        SYSTEM_EXTENDED_HANDLE_INFORMATION,
-        buffer.as_mut_ptr().cast(),
-        buffer.len() as u32,
-        &mut required,
-      )
-    };
-    if status == 0 {
-      return Some(buffer);
-    }
-    if status != STATUS_INFO_LENGTH_MISMATCH || buffer.len() >= 64 * 1024 * 1024 {
-      return None;
-    }
-    buffer.resize((required as usize).max(buffer.len() * 2), 0);
-  }
-}
-
-fn final_path_for_handle(
-  handle: windows_sys::Win32::Foundation::HANDLE,
-  file_type: windows_sys::Win32::Storage::FileSystem::FILE_TYPE,
-  buffer: &mut [u16],
-) -> Option<String> {
-  use windows_sys::Win32::Storage::FileSystem::{
-    FILE_NAME_NORMALIZED, FILE_TYPE_DISK, GetFinalPathNameByHandleW,
-  };
-
-  if file_type != FILE_TYPE_DISK {
-    return None;
-  }
-  let length = unsafe {
-    GetFinalPathNameByHandleW(
-      handle,
-      buffer.as_mut_ptr(),
-      buffer.len() as u32,
-      FILE_NAME_NORMALIZED,
-    )
-  };
-  if length == 0 || length as usize >= buffer.len() {
-    return None;
-  }
-  Some(normalize_windows_path_text(&String::from_utf16_lossy(
-    &buffer[..length as usize],
-  )))
-}
-
-/// Asks the filesystem which processes use each file/directory under `path`
-/// (`FileProcessIdsUsingFileInformation`, the same source Restart Manager uses).
-/// Unlike walking the system handle table this needs no access to the other processes, so it
-/// also sees protected processes, the System process and memory-mapped files, and it only
-/// costs one query per entry (~10ms each, since the kernel scans all handles), so the walk is
-/// breadth-first and stops at `budget`; the handle-table scan covers the full tree quickly.
+/// Query file users without opening other processes for handle duplication.
+/// Directory walks are breadth-first and stop at the time budget.
 fn scan_file_user_lockers(
   path: &Path,
   language_index: i32,
@@ -666,6 +429,7 @@ fn scan_file_user_lockers(
       merge_lockers(
         &mut merged,
         LockerInfo {
+          identity: None,
           is_system_process: is_system_process(pid, &process_name),
           process_name,
           pid,
@@ -756,50 +520,268 @@ fn query_pids_using_file(path: &Path, buffer: &mut Vec<usize>) -> Vec<u32> {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use std::process::Command;
+  use std::process::{Child, Command};
   use std::time::Duration;
+
+  struct TestChild(Child);
+
+  impl Drop for TestChild {
+    fn drop(&mut self) {
+      let _ = self.0.kill();
+      let _ = self.0.wait();
+    }
+  }
+
+  fn spawn_child(dir: &Path) -> TestChild {
+    TestChild(
+      Command::new(std::env::current_exe().unwrap())
+        .args([
+          "--ignored",
+          "--exact",
+          "core::general::nb_unlock::tests::unlock_test_child",
+        ])
+        .env("NEWBEE_UNLOCK_TEST_CHILD", "1")
+        .current_dir(dir)
+        .spawn()
+        .expect("start disposable test process"),
+    )
+  }
+
+  fn child_locker(child: &TestChild) -> LockerInfo {
+    LockerInfo {
+      process_name: "test child".into(),
+      pid: child.0.id(),
+      is_system_process: false,
+      is_system_file: false,
+      note: String::new(),
+      identity: query_process_identity(child.0.id()),
+    }
+  }
+
+  #[test]
+  #[ignore = "disposable subprocess used by unlock tests"]
+  fn unlock_test_child() {
+    if std::env::var("NEWBEE_UNLOCK_TEST_CHILD").as_deref() == Ok("1") {
+      std::thread::sleep(Duration::from_secs(30));
+    }
+  }
 
   #[test]
   fn detects_a_process_holding_the_target_directory() {
     let dir = std::env::temp_dir().join(format!("newbee-unlock-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create temporary directory");
-    let mut child = Command::new("cmd")
-      .args(["/C", "ping 127.0.0.1 -n 10 > nul"])
-      .current_dir(&dir)
-      .spawn()
-      .expect("start process with the directory as its working directory");
-
-    std::thread::sleep(Duration::from_millis(150));
-    let lockers = scan_open_handle_lockers(&dir, 0);
-    let found = lockers.iter().any(|locker| locker.pid == child.id());
-
-    let _ = child.kill();
-    let _ = child.wait();
+    let child = spawn_child(&dir);
+    let lockers = scan_target_lockers(&dir, 0).expect("scan directory without debug privileges");
+    let found = lockers.iter().any(|locker| locker.pid == child.0.id());
+    drop(child);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(
       found,
       "the child process's directory handle was not detected"
     );
   }
+
+  #[test]
+  fn detects_a_process_using_the_target_file() {
+    let child = spawn_child(&std::env::current_dir().unwrap());
+    let lockers = scan_target_lockers(&std::env::current_exe().unwrap(), 0)
+      .expect("scan an executable mapped by the child");
+    assert!(lockers.iter().any(|locker| locker.pid == child.0.id()));
+  }
+
+  #[test]
+  fn terminates_a_verified_regular_child() {
+    let mut child = spawn_child(&std::env::current_dir().unwrap());
+    let locker = child_locker(&child);
+    assert!(locker.identity.is_some());
+    assert_eq!(terminate_process(&locker), Ok(()));
+    assert_eq!(child.0.wait().unwrap().code(), Some(1));
+  }
+
+  #[test]
+  fn rejects_stale_unknown_and_system_processes_without_terminating() {
+    let mut child = spawn_child(&std::env::current_dir().unwrap());
+    let original = child_locker(&child);
+    let mut stale = original.clone();
+    stale.identity.as_mut().unwrap().created.0 ^= 1;
+    assert_eq!(
+      terminate_process(&stale),
+      Err("unlock.msg.identity_changed")
+    );
+    let mut unknown = original.clone();
+    unknown.identity = None;
+    assert_eq!(
+      terminate_process(&unknown),
+      Err("unlock.msg.identity_changed")
+    );
+    let mut system = original.clone();
+    system.is_system_process = true;
+    assert_eq!(
+      terminate_process(&system),
+      Err("unlock.msg.process_blocked")
+    );
+    let mut windows = original;
+    windows.identity.as_mut().unwrap().path = detect_windows_dir_prefix() + "\\test.exe";
+    assert_eq!(
+      terminate_process(&windows),
+      Err("unlock.msg.process_blocked")
+    );
+    assert!(
+      child.0.try_wait().unwrap().is_none(),
+      "rejected operations must leave the child alive"
+    );
+  }
 }
 
-fn terminate_process(pid: u32) -> Result<(), String> {
-  enable_debug_privilege();
-  use windows_sys::Win32::Foundation::CloseHandle;
-  use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_TERMINATE, TerminateProcess};
+// A process handle pins the identity even if Windows later reuses the PID.
+struct ProcessHandle(windows_sys::Win32::Foundation::HANDLE);
 
-  let handle = unsafe { OpenProcess(PROCESS_TERMINATE, 0, pid) };
-  if handle.is_null() {
-    return Err(format!("OpenProcess failed for PID {}", pid));
+impl Drop for ProcessHandle {
+  fn drop(&mut self) {
+    unsafe {
+      windows_sys::Win32::Foundation::CloseHandle(self.0);
+    }
   }
+}
 
-  let ok = unsafe { TerminateProcess(handle, 1) };
+fn identity_from_handle(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<ProcessIdentity> {
+  use windows_sys::Win32::Foundation::FILETIME;
+  use windows_sys::Win32::System::Threading::{GetProcessTimes, QueryFullProcessImageNameW};
+  let mut path = vec![0u16; 32768];
+  let mut length = path.len() as u32;
+  let mut created = FILETIME::default();
+  let mut exit = FILETIME::default();
+  let mut kernel = FILETIME::default();
+  let mut user = FILETIME::default();
   unsafe {
-    CloseHandle(handle);
+    if QueryFullProcessImageNameW(handle, 0, path.as_mut_ptr(), &mut length) == 0
+      || GetProcessTimes(handle, &mut created, &mut exit, &mut kernel, &mut user) == 0
+    {
+      return None;
+    }
   }
+  Some(ProcessIdentity {
+    path: normalize_windows_path_text(&String::from_utf16_lossy(&path[..length as usize])),
+    created: (created.dwHighDateTime, created.dwLowDateTime),
+  })
+}
 
-  if ok == 0 {
-    Err(format!("TerminateProcess failed for PID {}", pid))
+fn query_process_identity(pid: u32) -> Option<ProcessIdentity> {
+  use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+  let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+  if handle.is_null() {
+    return None;
+  }
+  identity_from_handle(ProcessHandle(handle).0)
+}
+
+fn token_information(
+  process: windows_sys::Win32::Foundation::HANDLE,
+  class: windows_sys::Win32::Security::TOKEN_INFORMATION_CLASS,
+) -> Option<Vec<usize>> {
+  use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_QUERY};
+  use windows_sys::Win32::System::Threading::OpenProcessToken;
+  let mut token = std::ptr::null_mut();
+  if unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) } == 0 {
+    return None;
+  }
+  let token = ProcessHandle(token);
+  let mut required = 0;
+  unsafe {
+    GetTokenInformation(token.0, class, std::ptr::null_mut(), 0, &mut required);
+  }
+  if required == 0 || required > 65536 {
+    return None;
+  }
+  // usize alignment is required for TOKEN_USER, which contains a SID pointer.
+  let mut buffer = vec![0usize; (required as usize).div_ceil(std::mem::size_of::<usize>())];
+  if unsafe {
+    GetTokenInformation(
+      token.0,
+      class,
+      buffer.as_mut_ptr().cast(),
+      required,
+      &mut required,
+    )
+  } == 0
+  {
+    return None;
+  }
+  Some(buffer)
+}
+
+fn is_current_user_session(process: windows_sys::Win32::Foundation::HANDLE) -> bool {
+  use windows_sys::Win32::Security::{EqualSid, TOKEN_USER, TokenSessionId, TokenUser};
+  use windows_sys::Win32::System::Threading::GetCurrentProcess;
+  let own = unsafe { GetCurrentProcess() };
+  let (Some(user), Some(own_user), Some(session), Some(own_session)) = (
+    token_information(process, TokenUser),
+    token_information(own, TokenUser),
+    token_information(process, TokenSessionId),
+    token_information(own, TokenSessionId),
+  ) else {
+    return false;
+  };
+  unsafe {
+    let session = *(session.as_ptr().cast::<u32>());
+    let own_session = *(own_session.as_ptr().cast::<u32>());
+    let user = &*user.as_ptr().cast::<TOKEN_USER>();
+    let own_user = &*own_user.as_ptr().cast::<TOKEN_USER>();
+    session != 0 && session == own_session && EqualSid(user.User.Sid, own_user.User.Sid) != 0
+  }
+}
+
+fn terminate_process(locker: &LockerInfo) -> Result<(), &'static str> {
+  use windows_sys::Win32::System::Threading::{
+    GetProcessInformation, IsProcessCritical, OpenProcess, PROCESS_PROTECTION_LEVEL_INFORMATION,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, PROTECTION_LEVEL_NONE,
+    ProcessProtectionLevelInfo, TerminateProcess,
+  };
+  if locker.pid <= 4 || locker.pid == std::process::id() || locker.is_system_process {
+    return Err("unlock.msg.process_blocked");
+  }
+  let expected = locker
+    .identity
+    .as_ref()
+    .ok_or("unlock.msg.identity_changed")?;
+  if is_windows_system_path(Path::new(&expected.path)) {
+    return Err("unlock.msg.process_blocked");
+  }
+  let raw = unsafe {
+    OpenProcess(
+      PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE,
+      0,
+      locker.pid,
+    )
+  };
+  if raw.is_null() {
+    return Err("unlock.msg.process_access_denied");
+  }
+  let handle = ProcessHandle(raw);
+  if identity_from_handle(handle.0).as_ref() != Some(expected) {
+    return Err("unlock.msg.identity_changed");
+  }
+  let mut critical = 0;
+  let mut protection = PROCESS_PROTECTION_LEVEL_INFORMATION::default();
+  unsafe {
+    if IsProcessCritical(handle.0, &mut critical) == 0
+      || critical != 0
+      || GetProcessInformation(
+        handle.0,
+        ProcessProtectionLevelInfo,
+        (&mut protection as *mut PROCESS_PROTECTION_LEVEL_INFORMATION).cast(),
+        std::mem::size_of_val(&protection) as u32,
+      ) == 0
+      || protection.ProtectionLevel != PROTECTION_LEVEL_NONE
+    {
+      return Err("unlock.msg.process_blocked");
+    }
+  }
+  if !is_current_user_session(handle.0) {
+    return Err("unlock.msg.process_blocked");
+  }
+  if unsafe { TerminateProcess(handle.0, 1) } == 0 {
+    Err("unlock.msg.process_access_denied")
   } else {
     Ok(())
   }
@@ -838,7 +820,6 @@ fn apply_scan_result(
         target_key,
         lockers: lockers.clone(),
         excluded_indices: HashSet::new(),
-        system_process_removal_confirmed: false,
       });
       if let Some(state) = state.as_ref() {
         apply_unlock_exclusions(ui, state);
@@ -930,6 +911,11 @@ pub fn setup_unlock_handlers(ui: &MainWindow) {
   ui.set_unlock_scanning(false);
   ui.set_unlock_preview_rows(ModelRc::new(VecModel::from(Vec::<UnlockPreviewRow>::new())));
   append_unlock_status_log(ui, "INFO", &t(ui.get_language_index(), "unlock.msg.ready"));
+  append_unlock_status_log(
+    ui,
+    "INFO",
+    &t(ui.get_language_index(), "unlock.msg.scan_scope"),
+  );
 
   {
     let ui_handle = ui.as_weak();
@@ -993,25 +979,6 @@ pub fn setup_unlock_handlers(ui: &MainWindow) {
         };
 
         let lockers = state.filtered_lockers();
-        if lockers.iter().any(|x| x.is_system_process) && !state.system_process_removal_confirmed {
-          state.system_process_removal_confirmed = true;
-          append_unlock_status_log(
-            &ui,
-            "WARN",
-            &t(language_index, "unlock.msg.system_process_warning"),
-          );
-          append_unlock_status_log(
-            &ui,
-            "WARN",
-            &t(
-              language_index,
-              "unlock.msg.system_process_confirmation_required",
-            ),
-          );
-          return;
-        }
-
-        state.system_process_removal_confirmed = false;
         (state.target_key.clone(), lockers)
       };
 
@@ -1040,7 +1007,7 @@ pub fn setup_unlock_handlers(ui: &MainWindow) {
       let mut ok_count = 0usize;
       let mut fail_count = 0usize;
       for locker in lockers {
-        match terminate_process(locker.pid) {
+        match terminate_process(&locker) {
           Ok(()) => ok_count += 1,
           Err(err) => {
             fail_count += 1;
@@ -1050,7 +1017,10 @@ pub fn setup_unlock_handlers(ui: &MainWindow) {
               &tf(
                 language_index,
                 "unlock.msg.release_item_failed",
-                &[("pid", &locker.pid.to_string()), ("error", &err)],
+                &[
+                  ("pid", &locker.pid.to_string()),
+                  ("error", &t(language_index, err)),
+                ],
               ),
             );
           }

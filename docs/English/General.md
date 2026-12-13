@@ -15,7 +15,7 @@
 |-----------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Newbee Rename               | Batch rename files and folders in a directory. Supports plain replace, regex replace, case control, counter syntax, preview, removing preview rows, and undo last rename.                                              |
 | Newbee Icon                 | Scan `.exe`, `.dll`, `.icl`, `.ico` for extractable icon resources and export as `.ico`. Supports single file or directory scanning; auto-appends sequence numbers on name conflicts.                                  |
-| Newbee Unlock               | Detect processes locking a file via Windows Restart Manager. Also supports directory scanning, recursively checking up to 256 files and merging locking processes. Can attempt to terminate regular locking processes. |
+| Newbee Unlock               | Query processes using the target file or directory, with Windows Restart Manager for files. Directory queries use a 4-second budget. Can terminate verified regular processes in the current user session. |
 | Newbee System Environment   | Read, edit, save, load, and apply Windows system environment variable snapshots. Supports a dedicated variable-value editor and two-step confirmation before applying.                                                 |
 
 ## Build & Run
@@ -122,14 +122,14 @@ Basic workflow:
 1. Select the target file or directory.
 2. Click `Detect Locks`.
 3. Review the locking process list; remove rows you don't want to handle.
-4. Click `Remove Locks` — the program will attempt to terminate the remaining processes; if a system process is listed, click again to confirm.
+4. Click `Remove Locks` to attempt to terminate regular processes. System, protected or unverifiable processes are skipped with a reason in the log.
 
 Safety boundaries:
 
 - The target can be a file or directory.
-- Directory scanning recursively collects up to 256 files and merges the detected locking processes.
+- Scanning queries only the target and its entries without global handle enumeration, handle duplication or debug privileges. Directory queries are breadth-first with a 4-second budget; large directories or inaccessible files may be incomplete, and individual OS calls may exceed the budget.
 - Targets under Windows system directories are blocked from being released.
-- If a system process is detected holding a lock, the first `Remove Locks` click only warns; click again to confirm and continue.
+- System, critical, protected, other-user and other-session processes cannot be terminated. Before termination, the executable path and creation time are checked on the same process handle to prevent PID reuse mistakes. Failed checks block termination.
 - "Remove Locks" essentially terminates processes — use it only on known application processes from identifiable sources.
 
 ### Newbee System Environment

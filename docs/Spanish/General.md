@@ -15,7 +15,7 @@
 |-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Newbee Rename               | Renombrado por lotes de archivos y carpetas en un directorio. Admite reemplazo simple, reemplazo con expresiones regulares, control de mayúsculas/minúsculas, sintaxis de contador, vista previa, eliminación de filas de vista previa y deshacer el último renombrado exitoso. |
 | Newbee Icon                 | Escanea `.exe`, `.dll`, `.icl`, `.ico` en busca de recursos de iconos extraíbles y exporta como `.ico`. Admite escaneo de archivo único o directorio; agrega automáticamente números secuenciales en conflictos de nombre.                                                      |
-| Newbee Unlock               | Detecta procesos que bloquean un archivo mediante Windows Restart Manager. También admite escaneo de directorios, verificando recursivamente hasta 256 archivos y fusionando los procesos de bloqueo. Puede intentar terminar procesos de bloqueo regulares.                    |
+| Newbee Unlock               | Consulta procesos que usan el destino; también utiliza Windows Restart Manager para archivos. Los directorios se consultan con un presupuesto de 4 segundos. Solo permite terminar procesos normales del usuario y sesión actuales. |
 | Newbee System Environment   | Lee, edita, guarda, carga y aplica instantáneas de variables de entorno del sistema de Windows. Admite un editor dedicado de valores de variables y confirmación en dos pasos antes de aplicar.                                                                                 |
 
 ## Compilación y ejecución
@@ -127,9 +127,9 @@ Flujo básico:
 Límites de seguridad:
 
 - El objetivo puede ser un archivo o directorio.
-- El escaneo de directorios recopila recursivamente hasta 256 archivos y fusiona los procesos bloqueantes detectados.
+- Solo consulta el destino y sus entradas, sin enumerar ni duplicar identificadores de otros procesos ni habilitar privilegios de depuración. El presupuesto es de 4 segundos; puede haber resultados incompletos o llamadas individuales del sistema que superen ese tiempo.
 - Los objetivos bajo directorios del sistema de Windows están bloqueados para liberación.
-- Si se detecta un proceso del sistema reteniendo un bloqueo, se bloquea la eliminación forzada.
+- No se permite terminar procesos del sistema, críticos, protegidos, de otro usuario o de otra sesión. Antes de terminar se verifican la ruta y la hora de creación en el mismo identificador de proceso; cualquier fallo bloquea la operación.
 - "Eliminar bloqueos" esencialmente termina procesos — utilícelo solo en procesos de aplicaciones conocidas de origen identificable.
 
 ### Newbee System Environment
